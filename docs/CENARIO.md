@@ -68,17 +68,25 @@ mantém 100 % e o proporcional pede 53,3 %.
 
 ## 6. Alarmes
 
-Os limites são estritos: o valor exatamente no limite **não** ativa o alarme.
-Os testes cobrem o valor da fronteira e valores logo acima e logo abaixo dela.
+Nos alarmes de medição, os limites são inclusivos: o valor exatamente no limite
+**ativa** o alarme. Quem chega ao limite já está em condição de risco, então o alarme
+deve aparecer sem esperar o valor ultrapassá-lo. Os testes cobrem o valor da fronteira
+e valores logo acima e logo abaixo dela (por exemplo, 19,9 / 20,0 / 20,1).
 
 | Código | Regra | Severidade | Motivo |
 |---|---|---|---|
-| `NIVEL_BAIXO` | nível < 20 % | crítico | risco de a bomba trabalhar a seco |
-| `NIVEL_ALTO` | nível > 90 % | crítico | risco de transbordo |
-| `TEMP_ALTA` | temperatura > 50 °C | aviso | aquecimento excessivo; fica abaixo do máximo de 57,5 °C, então pode ser atingido |
-| `TEMP_BAIXA` | temperatura < 30 °C | aviso | processo frio; aparece na partida (25 °C) e some quando o aquecimento atua |
+| `NIVEL_BAIXO` | nível ≤ 20 % | crítico | risco de a bomba trabalhar a seco |
+| `NIVEL_ALTO` | nível ≥ 90 % | crítico | risco de transbordo |
+| `TEMP_ALTA` | temperatura ≥ 50 °C | aviso | aquecimento excessivo; fica abaixo do máximo de 57,5 °C, então pode ser atingido |
 | `AQUISICAO_OBSOLETA` | idade da aquisição > 3 s | crítico | dado antigo não representa a planta |
 | `AQUISICAO_INDISPONIVEL` | `planta.json` ausente ou inválido | crítico | sem dado confiável para controlar |
+
+Alarmes não alteram a atuação: eles informam o operador, e quem decide a atuação é a política.
+
+Alarme descartado: um `TEMP_BAIXA` (por exemplo, abaixo de 30 °C) foi avaliado e retirado.
+A planta parte de 25 °C, então ele dispararia em toda partida normal, sem indicar
+falha. Um alarme assim leva o operador a ignorar os alarmes (fadiga de alarmes).
+Os três alarmes de medição acima já atendem ao mínimo exigido.
 
 ## 7. Estados do controlador
 
