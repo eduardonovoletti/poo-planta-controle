@@ -60,6 +60,7 @@ Os testes ficam em `tests/cpp/autorais_<arquivo>.cpp`; a coluna "Teste" indica
 | `OpcoesCli::interpretar` | 1 | sem `--uma-vez` | modo contínuo, 500 ms | `opcoes_cli::testaModoContinuoPadrao` | C | — |
 | `OpcoesCli::interpretar` | 1 | intervalo 50, 60000, 49, 60001 | os dois primeiros aceitos | `opcoes_cli::testaLimitesDoIntervalo` | F | — |
 | `OpcoesCli::interpretar` | 1 | sem argumentos, sem `--dados`, opção desconhecida, intervalo inválido | `ErroArgumentos` | `opcoes_cli::testaArgumentosInvalidos` | X | — |
+| `OpcoesCli::interpretar` | 1 | só `--ajuda` | aceito sem `--dados` | `opcoes_cli::testaAjudaDispensaDados` | F | o texto de ajuda em si não é verificado |
 | `main.cpp` | 1, 6 | modo contínuo, `--ajuda`, retornos 0/1/2 | conforme `ARQUITETURA.md` | testes de contrato do professor (`--uma-vez`) e verificação manual | C/X | o Makefile não liga `main.o` aos testes autorais |
 
 Os números de requisito se referem à seção 4 do enunciado. Cada teste foi conferido
