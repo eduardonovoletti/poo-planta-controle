@@ -1,4 +1,73 @@
-# Planta, controlador e supervisório — starter de POO
+# Planta, controlador e supervisório — projeto da dupla
+
+> **Em andamento.** Esta seção é da dupla e cresce a cada etapa; o README final
+> (cenário, compilação, execução dos três processos, parâmetros, padrões, persistência,
+> divisão de trabalho e limitações) será completado na etapa 04. O guia original do
+> starter continua abaixo, a partir de "Starter de POO".
+
+| Documento | Conteúdo |
+|---|---|
+| [docs/CENARIO.md](docs/CENARIO.md) | grandezas, alvos, políticas, alarmes, diagnósticos, prazos e limites da simulação |
+| [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | classes, UML, fluxo do ciclo, padrões e decisões |
+| [docs/PASSAGEM_ETAPA_02.md](docs/PASSAGEM_ETAPA_02.md) | o que existe e o que falta para a etapa 02 |
+| [AI_LOG.md](AI_LOG.md) | registro de uso de IA |
+
+Situação: etapas 00 e 01 integradas na `main` (`make test ETAPA=01` passa com
+8 executáveis autorais C++). Etapa 02 em andamento na branch `projeto/02-controle`.
+
+## Matriz de testes autorais
+
+Tipo de caso: **C** = comum, **F** = fronteira, **X** = falha.
+Os testes ficam em `tests/cpp/autorais_<arquivo>.cpp`; a coluna "Teste" indica
+`<arquivo>::<função>`. Todos rodam com `make test`.
+
+| Objeto/método | Requisito | Caso | Resultado esperado | Teste | Tipo | Lacuna conhecida |
+|---|---|---|---|---|---|---|
+| `Medicao` construtor | 2, 6 | `LT-01 nivel 48.5 % operando` | os 5 campos preservados | `medicao::testaLeituraValidaPreservaDados` | C | — |
+| `Medicao` construtor | 6 | valores 0 e 100 | aceitos | `medicao::testaExtremosDaFaixaSaoAceitos` | F | — |
+| `Medicao` construtor | 6 | −0,1, 100,1, NaN, infinito | `invalid_argument` | `medicao::testaValorInvalidoERecusado` | X | — |
+| `Medicao` construtor | 6 | nível em `C`, temperatura em `%`, tipo `pressao`, status `falha`, tag vazia | `invalid_argument` | `medicao::testaDadosIncoerentesSaoRecusados` | X | — |
+| `Atuacao` construtor | 2 | bomba 75, aquecedor 20 | valores preservados | `atuacao::testaValoresSaoPreservados` | C | — |
+| `Atuacao` construtor | 2 | 0 e 100 nos dois atuadores | aceitos | `atuacao::testaExtremosSaoAceitos` | F | — |
+| `Atuacao` construtor | 6 | −0,1, 100,1 e NaN em cada atuador | `invalid_argument` | `atuacao::testaValoresInvalidosSaoRecusados` | X | — |
+| `Aquisicao` construtor e consultas | 5 | aquisição igual à da planta (seed 7, ciclo 3) | campos preservados; `medicao("nivel")` = 47,004 | `aquisicao::testaAquisicaoValidaPreservaDados` | C | — |
+| `Aquisicao::mesmaIdentidade` | 6 (repetição, reinício) | mesma sessão/ciclo; outra sessão com o mesmo ciclo; outro ciclo com o mesmo timestamp | só o primeiro é `true` | `aquisicao::testaIdentidadePorSessaoECiclo` | C/F | — |
+| `Aquisicao` construtor | 5 | ciclo 1 e 0; `ultimo_comando` −1; `motivo_seguro` null | 1 e null aceitos; 0 e −1 recusados | `aquisicao::testaFronteirasDeCicloEComando` | F | — |
+| `Aquisicao` construtor | 2, 6 | sem temperatura; nível duplicado; sem leituras | `invalid_argument` | `aquisicao::testaConjuntoDeMedicoesIncompletoERecusado` | X | — |
+| `Aquisicao` construtor | 5, 6 | versão 2; sessão vazia; motivo desconhecido | `invalid_argument` | `aquisicao::testaEnvelopeInvalidoERecusado` | X | — |
+| `Aquisicao::converterTimestamp` | 5, 6 | `1970-01-01T00:00:10Z`; 29/02/2024; sem `T`/`Z`; 30/02; hora 24; vazio | 10 s; aceito; demais recusados | `aquisicao::testaTimestamp` | C/F/X | — |
+| `Aquisicao::medicao` | — | tipo ausente | `out_of_range` | — | X | não testado: inalcançável para `nivel`/`temperatura` por causa da invariante do construtor |
+| `LeitorAquisicao::ler` | 5 | `planta.json` real em pasta temporária | `Aquisicao` com os mesmos dados | `leitor_aquisicao::testaArquivoValidoViraAquisicao` | C | — |
+| `LeitorAquisicao::converter` | 5 | `null` em erro/motivo; inteiro 75 em atuador | aceitos | `leitor_aquisicao::testaNulosEInteirosPermitidos` | F | — |
+| `LeitorAquisicao::ler` | 6 (ausente, JSON inválido) | `{`, `null`, `[]`, `{}`, vazio, arquivo ausente | `ErroAquisicao` | `leitor_aquisicao::testaDocumentosInvalidosSaoRecusados` | X | — |
+| `LeitorAquisicao::converter` | 6 (tipo incompatível) | `"3"`, `3.0`, `true` como inteiro; `"48.5"`, `true`, `null` como número; e outros | `ErroAquisicao` | `leitor_aquisicao::testaTiposErradosSaoRecusados` | X | — |
+| `LeitorAquisicao::converter` | 5, 6 | campo faltando; campo extra na raiz, na leitura e nos atuadores | `ErroAquisicao` | `leitor_aquisicao::testaCamposFaltandoOuExtrasSaoRecusados` | X | — |
+| `LeitorAquisicao::converter` | 6 (unidade/valor) | nível 150; sem temperatura; versão 2; bomba −1 | `ErroAquisicao` | `leitor_aquisicao::testaRegrasDeValorViramErroAquisicao` | X | — |
+| `ArquivoJson::gravarAtomico` + `ler` | 5 | gravar e ler de volta | documento igual; sem temporário sobrando | `arquivo_json::testaGravarELerDeVolta` | C | sem `fsync`: não protege contra queda de energia |
+| `ArquivoJson::gravarAtomico` | 5 | segunda gravação | substitui o documento inteiro | `arquivo_json::testaSegundaGravacaoSubstitui` | C | — |
+| `ArquivoJson::gravarAtomico` | 6 | texto não UTF-8 | erro; documento anterior preservado | `arquivo_json::testaFalhaPreservaDocumentoAnterior` | X | — |
+| `ArquivoJson::gravarAtomico` | 6 | pasta inexistente; destino é uma pasta | erro; destino intacto; sem temporário | `arquivo_json::testaDestinoImpossivel` | X | — |
+| `ArquivoJson::ler` | 6 | arquivo ausente; JSON cortado | `ErroArquivoJson` | `arquivo_json::testaLeituraInvalida` | X | — |
+| `Telemetria::montar` | 5 | aquisição válida | 9 campos iguais à origem | `telemetria::testaPreservaCamposDeOrigem` | C | — |
+| `Telemetria::montar` | 5 | atuadores 75/20 na aquisição | telemetria publica 75/20 (observado) | `telemetria::testaAtuadoresSaoOsObservados` | C | — |
+| `Telemetria::montar` | 5, 7 | sem regras de alarme (etapa 01) | `alarmes == []`; 10 campos | `telemetria::testaAlarmesExistemVazios` | F | alarmes entram na etapa 02 |
+| `Telemetria::montar` | 5 | `null` em erro/motivo | continuam `null` | `telemetria::testaNulosContinuamNulos` | F | — |
+| `Controlador::processarCiclo` | 1, 5 | aquisição válida | `Processado`; telemetria publicada | `controlador::testaAquisicaoValidaPublicaTelemetria` | C | — |
+| `Controlador::processarCiclo` | 6 (repetição, reinício) | mesmo ciclo; ciclo novo; sessão nova com o mesmo ciclo | `Repetido` sem regravar; os outros `Processado` | `controlador::testaRepeticaoECicloNovo` | C/F | a memória é do processo; entre execuções `--uma-vez` vira `RepositorioEstado` na etapa 02 |
+| `Controlador::processarCiclo` | 6 | ausente, `{`, `null`, `[]`, `{}` | `ErroAquisicao`; telemetria anterior preservada | `controlador::testaEntradaInvalidaPreservaTelemetria` | X | — |
+| `Controlador::processarCiclo` | 6 (recuperação) | arquivo truncado e depois válido | recupera e publica | `controlador::testaRecuperacaoAposArquivoInvalido` | X/C | — |
+| `OpcoesCli::interpretar` | 1 | `--dados dados --uma-vez` em qualquer ordem | opções reconhecidas | `opcoes_cli::testaFormaDoContrato` | C | — |
+| `OpcoesCli::interpretar` | 1 | sem `--uma-vez` | modo contínuo, 500 ms | `opcoes_cli::testaModoContinuoPadrao` | C | — |
+| `OpcoesCli::interpretar` | 1 | intervalo 50, 60000, 49, 60001 | os dois primeiros aceitos | `opcoes_cli::testaLimitesDoIntervalo` | F | — |
+| `OpcoesCli::interpretar` | 1 | sem argumentos, sem `--dados`, opção desconhecida, intervalo inválido | `ErroArgumentos` | `opcoes_cli::testaArgumentosInvalidos` | X | — |
+| `main.cpp` | 1, 6 | modo contínuo, `--ajuda`, retornos 0/1/2 | conforme `ARQUITETURA.md` | testes de contrato do professor (`--uma-vez`) e verificação manual | C/X | o Makefile não liga `main.o` aos testes autorais |
+
+Os números de requisito se referem à seção 4 do enunciado. Cada teste foi conferido
+provocando um defeito de propósito e observando a falha (registrado no `AI_LOG.md`).
+
+---
+
+# Starter de POO (guia fornecido pelo docente)
 
 Repositório-base público: `rafaelrezo/poo-planta-controle`.
 Faça fork para desenvolver seu projeto. A planta de tanque é fornecida pronta;
