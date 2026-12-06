@@ -14,10 +14,18 @@ public:
 };
 
 // Fronteira com o sistema de arquivos para documentos JSON.
-// Nesta etapa só lê; a gravação atômica será acrescentada junto com a telemetria.
 class ArquivoJson {
 public:
     // Lê e interpreta o arquivo. Lança ErroArquivoJson se o arquivo não existir,
     // não puder ser aberto ou não contiver um JSON válido.
     static nlohmann::json ler(const std::filesystem::path& caminho);
+
+    // Publica o documento inteiro de uma vez:
+    // 1. grava em um arquivo temporário na MESMA pasta do destino;
+    // 2. fecha e confere que a escrita terminou sem erro;
+    // 3. substitui o destino com rename, que é atômico no mesmo sistema de arquivos.
+    // Um leitor vê o documento anterior completo ou o novo completo, nunca um pedaço.
+    // Em caso de falha, o destino anterior fica intacto, o temporário é removido
+    // e é lançado ErroArquivoJson. Não protege contra queda de energia (sem fsync).
+    static void gravarAtomico(const std::filesystem::path& caminho, const nlohmann::json& documento);
 };
