@@ -13,7 +13,7 @@ em cada uma. Ele complementa os outros documentos sem repetir o conteúdo deles:
 | [PASSAGEM_ETAPA_02.md](PASSAGEM_ETAPA_02.md) | o que falta para fechar a etapa 02 |
 | **PROCESSO.md** (este) | **como o trabalho é feito** e em que ponto está |
 
-Situação em 06/12/2026: etapas 00 e 01 integradas na `main`; etapa 02 implementada na branch `projeto/02-controle`, aguardando PR.
+Situação em 07/12/2026: etapas 00, 01 e 02 integradas na `main` (a 02 pela PR #3); etapa 03 implementada na branch `projeto/03-supervisor`, criada a partir da 02, na PR da etapa 03.
 
 ---
 
@@ -129,6 +129,9 @@ git switch -c projeto/NN-nome      # ou: git switch projeto/NN-nome, se já exis
 ```
 
 A etapa seguinte só começa depois que a PR da anterior foi integrada.
+Exceção registrada: a etapa 03 começou com a PR da 02 ainda em revisão, a partir da branch
+`projeto/02-controle`. A PR da 03 só deve ser aberta (ou integrada) depois do merge da 02;
+até lá, o diff dela mostra também os commits da 02.
 
 ### Passo 2 — Ver o que falta pelos testes
 
@@ -280,37 +283,54 @@ Implementação, por Fabio:
 | `8d45eb5` | `comando_solicitado` na telemetria, para o supervisório mostrar a confirmação | extensão do contrato em campo separado de `atuadores` (requisitos 5 e 8) |
 | (seguintes) | matriz com os números de requisito do enunciado, documentos e AI_LOG | — |
 
+### Etapa 03 — supervisório (07/12/2026)
+
+Implementação, por Fabio, na branch `projeto/03-supervisor` (criada a partir da 02):
+
+| Commit | O que entrou | Ponto de atenção |
+|---|---|---|
+| `6bc67cf` | `LeitorTelemetria` e os objetos de valor da telemetria; `Telemetria.confirmacao()` | validação estrita como no C++; `comando_solicitado` é opcional porque o teste fornecido não o tem |
+| `f42c267` | `MonitorAquisicao`: `AQUISICAO_OBSOLETA` (> 3 s) e `AQUISICAO_INDISPONIVEL` | os dois diagnósticos que o CENARIO (6.1) deixou para o supervisório |
+| `a489aca` | **Repository**: `RepositorioHistorico` em SQLite e `exportar_csv` | chave primária (sessão, ciclo) + `INSERT OR IGNORE`: atualizar a tela não duplica |
+| `6ecab7a` | tela Streamlit (`app.py`), testes da tela com `AppTest` e o caminho completo planta → controlador → tela | a tela só coordena; a parte dinâmica é um `st.fragment` atualizado a cada 1 s |
+| `a099103` | `ETAPA_ATUAL` = `03` | — |
+| `122262d` | ARQUITETURA (seção 8, com UML), README (como rodar e matriz) e este documento | — |
+| `149e871` | testes dos caminhos de falha apontados pela cobertura; propriedade sem uso removida | `app.py` 98 %, `diagnostico.py` e `historico.py` 100 %, `telemetria.py` 99 % |
+| `88a46ea` | AI_LOG da etapa 03 | — |
+| `46ca105` | o apoio dos testes da tela aplica `POO_DADOS` em toda execução | antes, reexecutar a tela lia a pasta `dados/` da raiz, e o teste de não duplicar passava sem olhar a pasta do teste |
+| `22c04e2` | o histórico acompanha a sessão nova quando a planta reinicia | achado na conferência no navegador; a chave do seletor inclui a sessão atual |
+| `e0d7470` | gráficos em Vega-Lite escrito em dicionário no lugar do `st.line_chart` | cada atualização do painel caiu de 0,8 s para 0,06 s, com o intervalo de 1 s |
+| (seguintes) | README, ARQUITETURA, este documento e AI_LOG com a conferência no navegador e com a situação depois do merge da PR #3 | — |
+
 ---
 
-## 7. Estado atual (06/12/2026)
+## 7. Estado atual (07/12/2026)
 
 | Verificação | Resultado |
 |---|---|
 | `make test ETAPA=02` | **PASSOU** — 17 testes do professor, 12 executáveis autorais C++ |
+| `make test ETAPA=03` (branch `projeto/03-supervisor`) | **PASSOU** — 19 testes do professor, 12 executáveis autorais C++ e 49 casos autorais Python |
+| planta real + controlador contínuo + tela (14 ciclos, proporcional) | sem exceção na tela; 1 linha por sessão/ciclo no histórico; `AQUISICAO_OBSOLETA` depois que a planta parou; servidor Streamlit responde em `/_stcore/health` |
+| tela no navegador: `make supervisor`, controlador contínuo e planta real (15 ciclos, 10 s parada, sessão nova com 35 ciclos), página no Edge sem janela lida a cada 1 s pelo protocolo de depuração | a página não recarregou; ciclo e histórico subiram 1 por segundo; `AQUISICAO_OBSOLETA` com 4,7 s depois da parada, e a idade cresceu 1 s por segundo; a sessão nova apareceu no histórico já na primeira atualização (1 de 1); a sessão antiga, escolhida à mão, continuou selecionada por 10 s enquanto o topo seguia a nova; banco com 15 e 34 linhas, uma por ciclo; log do servidor sem erro |
+| tempo de uma atualização do painel (cProfile, 120 ciclos no histórico) | 0,06 s (0,8 s com o `st.line_chart`) |
 | planta real + controlador contínuo (25 ciclos, as duas políticas) | todos os comandos aceitos (`ultimo_comando` = id, `erro_comando` nulo); proporcional estabiliza em 60 % e 39,8 °C |
 | `ETAPA_ATUAL` na branch `projeto/02-controle` | `02` |
-| `ETAPA_ATUAL` na `main` | `01` (muda com o merge da PR da etapa 02) |
+| `ETAPA_ATUAL` na branch `projeto/03-supervisor` | `03` |
+| `ETAPA_ATUAL` na `main` | `02` (PR #3 integrada em 07/12/2026, commit `9fab478`) |
 
 ### Pendências de processo
 
-- Abrir a PR da etapa 02 e pedir a revisão do Eduardo.
+- Revisão do Eduardo na PR #3 (etapa 02), integrada em 07/12/2026 antes da revisão.
 - Revisão cruzada das PRs #1 (etapa 00) e #2 (etapa 01) pelo segundo integrante.
 - Preencher no README os nomes e os usuários GitHub da dupla.
-- Rodar `make cobertura ETAPA=02` com o `.venv` (no WSL, exige antes
-  `sudo apt install -y python3.14-venv`).
-- Etapa 03: o supervisório deve aceitar telemetria sem `comando_solicitado`, porque o teste
-  fornecido monta a telemetria sem esse campo.
+- Rodar `make cobertura ETAPA=02` com o `.venv` (o `python3.14-venv` foi instalado no WSL em
+  07/12/2026).
+- Revisão do Eduardo na PR da etapa 03 (`projeto/03-supervisor`).
 
 ---
 
-## 8. Depois da etapa 02
+## 8. Depois da etapa 03
 
-- **Etapa 03 — supervisório** (`projeto/03-supervisor`): tela Streamlit que lê apenas
-  `telemetria.json`; mostra medições, atuação observada e alarmes; calcula os
-  diagnósticos `AQUISICAO_INDISPONIVEL` e `AQUISICAO_OBSOLETA` (> 3 s); testes autorais
-  Python (`tests/autorais_*.py`) com `AppTest`, que testa a tela sem abrir navegador.
-  Comando: `make test ETAPA=03 PYTHON=.venv/bin/python`. Os testes do professor cobram
-  a apresentação da leitura e mostrar com clareza quando a telemetria falta ou está inválida.
 - **Etapa 04 — entrega** (`projeto/04-entrega`): regressão completa e README final
   (cenário, compilação, como executar os três processos, parâmetros, padrões, persistência,
   divisão do trabalho e limitações).
