@@ -58,8 +58,10 @@ make supervisor PYTHON=.venv/bin/python
 - **Confirmação:** no modo contínuo, o controlador emite um comando novo a cada ciclo. Por isso o
   comando mais novo aparece como "aguardando a planta (último aceito: #N−1)". No ciclo seguinte,
   "Último comando aceito pela planta" passa a ser esse id (`ultimo_comando` ≥ id): é a planta
-  confirmando cada comando um ciclo depois. A atuação observada (esquerda) é a que a planta aplicou;
-  a solicitada (direita) é o pedido novo.
+  confirmando cada comando um ciclo depois. A tela mostra isso em verde ("Planta confirmou o
+  comando anterior, #N−1"), e no histórico a coluna `confirmado` marca "sim" em cada linha
+  confirmada. A atuação observada (esquerda) é a que a planta aplicou; a solicitada (direita) é
+  o pedido novo. A hora da tela é a de Brasília; o contrato guarda UTC.
 - **Mudança das próximas leituras:** o nível sobe cerca de 2 pontos por ciclo e a temperatura
   também sobe; os gráficos acompanham.
 - Ao passar de 65 %, a bomba vai a 0. Dentro da faixa, ela mantém a última decisão: isso é a histerese.
@@ -114,7 +116,7 @@ make test ETAPA=03 PYTHON=.venv/bin/python
 ```
 
 A saída lista cada caso Python pelo nome (`test_...`) e cada executável C++
-(`autorais_...`); o resumo final diz "PASSOU; 12 executaveis autorais C++ e 49 casos autorais
+(`autorais_...`); o resumo final diz "PASSOU; 12 executaveis autorais C++ e 56 casos autorais
 Python". Explicar dois ou três casos, abrindo o arquivo do teste:
 
 - `tests/cpp/autorais_politicas.cpp`: "nivel 58 deve pedir 53,3 % de bomba" (proporcional) e

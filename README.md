@@ -99,7 +99,9 @@ Retorno: 0 ok; 1 aquisição ou arquivo inválido; 2 argumentos inválidos.
 `--passos` (0 = até Ctrl+C), `--intervalo` (1 s), `--timeout-comando` (5 ciclos).
 
 **Supervisório:** a variável `POO_DADOS` troca a pasta lida (padrão `dados`). A tela se
-atualiza a cada 1 s e pode ser pausada pelo botão no topo.
+atualiza a cada 1 s e pode ser pausada pelo botão no topo. Ela mostra a hora local de
+Brasília (UTC−3); o contrato e o histórico continuam em UTC. O tema (escuro com destaque
+laranja) fica em `.streamlit/config.toml`.
 
 **Políticas** (valores fixos no código, explicados em [docs/CENARIO.md](docs/CENARIO.md), seção 5):
 
@@ -155,7 +157,7 @@ make cobertura ETAPA=03 PYTHON=.venv/bin/python   # relatórios em build/relator
 ```
 
 - `make test` roda os testes do professor, 12 executáveis autorais C++
-  (`tests/cpp/autorais_*.cpp`) e 49 casos autorais Python (`tests/autorais_*.py`).
+  (`tests/cpp/autorais_*.cpp`) e 56 casos autorais Python (`tests/autorais_*.py`).
 - `make cobertura` gera `build/relatorios/cpp/index.html` e `build/relatorios/python/index.html`.
 - A matriz abaixo liga cada objeto e método ao requisito, ao caso (comum, fronteira ou falha),
   ao resultado esperado, ao teste e à lacuna conhecida.
@@ -314,7 +316,13 @@ Os testes C++ ficam em `tests/cpp/autorais_<arquivo>.cpp`; a coluna "Teste" indi
 | `exportar_csv` | 9 | consulta s1 últimos 2 (com s2 no banco) | cabeçalho + só ciclos 3 e 4 de s1 | `historico.py::test_csv_tem_cabecalho_e_os_registros_consultados` | C | — |
 | `exportar_csv` | 9 | nulos; lista vazia; sessão com vírgula e aspas | campos vazios; só cabeçalho; texto escapado e relido igual | `historico.py::test_campos_nulos_viram_vazio_e_sem_registros_so_cabecalho`, `test_sessao_com_virgula_e_aspas_e_escapada` | F | — |
 | `app.py` (tela) | 8 | telemetria recente, comando 3 aceito | tabela de leituras exata; atuação observada 75/20 e solicitada 100/0; "Planta confirmou o comando #3."; idade 0,0 s; nenhum aviso | `tela.py::test_mostra_leituras_unidades_atuacao_e_confirmacao` | C | — |
-| `app.py` (tela) | 5, 8 | comando 3 com `ultimo_comando` 2 | "Comando #3 aguardando a planta (último aceito: #2)." | `tela.py::test_comando_aguardando_confirmacao` | C | — |
+| `app.py` (tela) | 5, 8 | comando 3 com `ultimo_comando` 2 | "Comando #3 aguardando a planta (último aceito: #2)." e "Planta confirmou o comando anterior, #2." | `tela.py::test_comando_aguardando_confirmacao` | C | — |
+| `app.py` (tela) | 5, 8 | comando 3 com `ultimo_comando` 0 (nenhum aceito) | aguardando, sem a mensagem de comando anterior confirmado | `tela.py::test_primeiro_comando_sem_anterior_confirmado` | F | — |
+| `app.py` (tela) | 8 | timestamps `12:00:00Z` e `01:30:00Z` | hora local (Brasília) 09:00:00 e 22:30:00 (dia anterior); UTC completo na legenda | `tela.py::test_hora_local_de_brasilia` | C/F | — |
+| `app.py` (tela) | 5, 9 | ciclos 1 a 3, cada um emitindo o comando do ciclo e com `ultimo_comando` do anterior | coluna `confirmado` sim, sim, aguardando; sem `comando_situacao` na tabela | `tela.py::test_historico_mostra_confirmacao_pelos_ciclos_seguintes` | C | — |
+| `confirmacoes` | 5, 9 | modo contínuo (comando n, `ultimo_comando` n−1) | sim, sim, aguardando | `historico.py::test_modo_continuo_confirma_no_ciclo_seguinte` | C | — |
+| `confirmacoes` | 5, 9 | `ultimo_comando` posterior igual ao id; ciclo sem comando | sim; vazio | `historico.py::test_fronteira_ultimo_comando_igual_ao_id_confirma` | F | — |
+| `confirmacoes` | 5, 6, 9 | id 5 nunca aceito (`ultimo_comando` fica 4); sessões diferentes; lista vazia | nao; sessões não se misturam (aguardando); [] | `historico.py::test_comando_nao_aceito_e_ciclo_sem_comando`, `test_sessoes_nao_se_misturam` | X/F | — |
 | `app.py` (tela) | 5, 6, 8 | comando 3 `expirado` e `motivo_seguro` `comando_expirado` | aviso "Comando #3 expirou..." e aviso de estado seguro | `tela.py::test_comando_expirado_e_avisado` | C | — |
 | `app.py` (tela) | 7, 8 | `NIVEL_BAIXO` crítico e `TEMP_ALTA` aviso; sem alarmes | erro e aviso com código e mensagem; "Nenhum alarme ativo." | `tela.py::test_alarmes_aparecem_com_severidade`, `test_sem_alarmes` | C | — |
 | `app.py` (tela) | 6, 7, 8 | timestamp 30 s atrás | aviso `AQUISICAO_OBSOLETA`; leituras ainda visíveis; idade ≥ 30 s | `tela.py::test_telemetria_antiga_gera_aquisicao_obsoleta` | C | — |

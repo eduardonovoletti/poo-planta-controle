@@ -341,3 +341,9 @@ Implementação, por Fabio, na branch `projeto/03-supervisor` (criada a partir d
   continuar passando. `make test ETAPA=03`: 68 testes, 12 executáveis C++ e 49 casos Python, OK.
   `make cobertura ETAPA=03`: C++ 95,4 % das linhas, 99,2 % das funções e 52,0 % dos ramos;
   Python autoral 98 %.
+- Ajustes de exibição pedidos pelo Eduardo depois de ver a tela rodando: tema escuro com
+  laranja, layout largo e o título "Supervisório Planta POO"; **hora local de Brasília**,
+  porque ele queria ver na tela o horário do relógio dele (o contrato continua em UTC); e a
+  confirmação do comando anterior na tela e no histórico, porque todos os comandos apareciam
+  como "pendente". Detalhes na ARQUITETURA, seção 8.6.1. Com os 7 testes novos,
+  `make test ETAPA=03` passa com 75 testes, 12 executáveis C++ e 56 casos Python.
