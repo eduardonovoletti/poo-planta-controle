@@ -24,9 +24,9 @@ enum class ResultadoCiclo {
 // Coordena um ciclo do controlador, sem fazer o trabalho das partes (CENARIO.md e ARQUITETURA.md):
 //   1. LeitorAquisicao lê planta.json (falha -> ErroAquisicao, nada é gravado);
 //   2. RepositorioEstado diz se a sessão/ciclo já foi processada -> Repetido;
-//   3. GerenciadorComandos observa a aquisição (sessão nova descarta ids; confirma o último comando);
-//   4. AvaliadorAlarmes calcula os alarmes e a Telemetria é publicada;
-//   5. se a aquisição não está obsoleta, a PoliticaControle decide e o comando é gravado;
+//   3. GerenciadorComandos observa a aquisição (sessão nova descarta ids; confirma ou expira o último comando);
+//   4. se a aquisição não está obsoleta, a PoliticaControle decide e o GerenciadorComandos emite;
+//   5. AvaliadorAlarmes calcula os alarmes; telemetria (com o comando solicitado) e comando são gravados;
 //   6. RepositorioEstado salva sessão/ciclo, último comando e memória da política.
 //
 // O estado é relido do arquivo em cada ciclo e só é salvo no fim. Se uma gravação

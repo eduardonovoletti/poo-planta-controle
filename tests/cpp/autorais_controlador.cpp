@@ -43,7 +43,7 @@ void verificarRecusa(const std::function<void()>& acao, const std::string& caso)
 }
 
 json aquisicao(const std::string& sessao, long long ciclo, double nivel, long long ultimoComando = 0,
-               double temperatura = 25.0) {
+               double temperatura = 25.0, const std::string& motivoSeguro = "sem_arquivo") {
     return {{"versao", 1},
             {"sessao", sessao},
             {"ciclo", ciclo},
@@ -54,7 +54,7 @@ json aquisicao(const std::string& sessao, long long ciclo, double nivel, long lo
             {"atuadores", {{"bomba", 0.0}, {"aquecedor", 0.0}}},
             {"ultimo_comando", ultimoComando},
             {"erro_comando", nullptr},
-            {"motivo_seguro", "sem_arquivo"}};
+            {"motivo_seguro", motivoSeguro}};
 }
 
 class DiretorioDados {
@@ -284,6 +284,54 @@ void testaEstadoInvalidoRecomeca() {
     verificar(ArquivoJson::ler(controlador.caminhoEstado()).at("ciclo") == 5, "o estado deve ser regravado valido");
 }
 
+// Confirmação visível na telemetria: comando_solicitado traz o id pedido, e ultimo_comando
+// mostra o que a planta aceitou. Com dado obsoleto, a telemetria mostra o comando anterior confirmado.
+void testaTelemetriaMostraComandoEConfirmacao() {
+    DiretorioDados dir;
+    const fs::path telemetria = dir.caminho() / "telemetria.json";
+    dir.publicarPlanta(aquisicao("s1", 1, 50.0, 0));
+    Controlador(dir.caminho()).processarCiclo(AGORA);
+    json t = ArquivoJson::ler(telemetria);
+    verificar(t.at("comando_solicitado").at("id") == 1 && t.at("comando_solicitado").at("situacao") == "pendente",
+              "ciclo 1: comando 1 solicitado e pendente");
+    verificar(t.at("comando_solicitado").at("atuadores") == dir.comando().at("atuadores"),
+              "comando_solicitado deve ter a mesma atuacao do comando_planta.json");
+
+    dir.publicarPlanta(aquisicao("s1", 2, 52.0, 1));
+    Controlador(dir.caminho()).processarCiclo(AGORA);
+    t = ArquivoJson::ler(telemetria);
+    verificar(t.at("ultimo_comando") == 1 && t.at("comando_solicitado").at("id") == 2,
+              "ciclo 2: planta confirmou o 1 e o controlador pediu o 2");
+
+    dir.publicarPlanta(aquisicao("s1", 3, 54.0, 2));
+    Controlador(dir.caminho()).processarCiclo(AGORA + std::chrono::seconds(10));  // obsoleta: sem comando novo
+    t = ArquivoJson::ler(telemetria);
+    verificar(t.at("comando_solicitado").at("id") == 2 && t.at("comando_solicitado").at("situacao") == "confirmado",
+              "sem comando novo, a telemetria mostra o 2 confirmado");
+}
+
+// Expiração: o controlador parou, a planta zerou os atuadores por falta de comando novo.
+// Ao voltar, o controlador marca o comando como expirado e emite o próximo id.
+void testaExpiracaoAposPausaDoControlador() {
+    DiretorioDados dir;
+    dir.publicarPlanta(aquisicao("s1", 1, 50.0, 0));
+    Controlador(dir.caminho()).processarCiclo(AGORA);
+    dir.publicarPlanta(aquisicao("s1", 2, 50.0, 1));
+    Controlador(dir.caminho()).processarCiclo(AGORA);  // confirma o 1, emite o 2
+
+    // A planta aceitou o 2 e depois o deixou expirar (ciclo 8, motivo comando_expirado).
+    dir.publicarPlanta(aquisicao("s1", 8, 45.0, 2, 25.0, "comando_expirado"));
+    Controlador velho(dir.caminho());
+    verificar(velho.processarCiclo(AGORA + std::chrono::seconds(10)) == ResultadoCiclo::Obsoleta, "dado velho");
+    verificar(velho.ultimoComando()->situacao() == SituacaoComando::Expirado, "o comando 2 deve estar expirado");
+    verificar(ArquivoJson::ler(dir.caminho() / "telemetria.json").at("comando_solicitado").at("situacao") == "expirado",
+              "a telemetria deve mostrar a expiracao");
+
+    dir.publicarPlanta(aquisicao("s1", 9, 44.0, 2, 25.0, "comando_expirado"));
+    Controlador(dir.caminho()).processarCiclo(AGORA);
+    verificar(dir.comando().at("id") == 3, "ao voltar com dado novo, o controlador retoma com o id 3");
+}
+
 // Falha: o controlador não aceita política nula.
 void testaPoliticaNulaRecusada() {
     try {
@@ -310,10 +358,12 @@ int main() {
         testaMemoriaDaPoliticaEntreExecucoes();
         testaAlarmesNaTelemetria();
         testaEstadoInvalidoRecomeca();
+        testaTelemetriaMostraComandoEConfirmacao();
+        testaExpiracaoAposPausaDoControlador();
         testaPoliticaNulaRecusada();
         std::cout << "OK: Controlador - telemetria, repeticao, entrada invalida, recuperacao, comando, outra "
                      "execucao, confirmacao e id, obsolescencia, sessao nova, memoria da politica, alarmes, "
-                     "estado invalido e politica nula\n";
+                     "estado invalido, confirmacao na telemetria, expiracao apos pausa e politica nula\n";
         return 0;
     } catch (const std::exception& erro) {
         std::cerr << "FALHOU: Controlador - " << erro.what() << '\n';

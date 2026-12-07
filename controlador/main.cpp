@@ -38,6 +38,10 @@ void informarCiclo(const Controlador& controlador, ResultadoCiclo resultado) {
     if (resultado == ResultadoCiclo::Obsoleta) {
         std::cerr << "aquisicao obsoleta (idade " << controlador.idadeUltimaAquisicao().count()
                   << " ms > 3000 ms): comando nao emitido" << std::endl;
+        if (controlador.ultimoComando()) {
+            std::cerr << "ultimo comando: id=" << controlador.ultimoComando()->id() << " situacao="
+                      << ComandoAtuacao::textoSituacao(controlador.ultimoComando()->situacao()) << std::endl;
+        }
         return;
     }
     const ComandoAtuacao& comando = *controlador.ultimoComando();

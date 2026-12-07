@@ -58,13 +58,16 @@ ResultadoCiclo Controlador::processarCiclo(Instante agora) {
     const bool memoriaValida = mesmaSessao && estado.politica == politica_->nome();
     politica_->restaurar(memoriaValida ? estado.memoriaPolitica : std::optional<Atuacao>());
 
-    const std::vector<Alarme> alarmes = avaliador_.avaliar(aquisicao);
-    ArquivoJson::gravarAtomico(caminhoTelemetria(), Telemetria::montar(aquisicao, alarmes));
-
+    // Decide em memória antes de gravar: a telemetria já sai com o comando deste ciclo.
     const bool velha = obsoleta(aquisicao, agora);
     if (!velha) {
-        const ComandoAtuacao& comando = gerenciador.emitir(politica_->decidir(aquisicao));
-        ArquivoJson::gravarAtomico(caminhoComando(), comando.paraContrato());
+        gerenciador.emitir(politica_->decidir(aquisicao));
+    }
+    const std::vector<Alarme> alarmes = avaliador_.avaliar(aquisicao);
+
+    ArquivoJson::gravarAtomico(caminhoTelemetria(), Telemetria::montar(aquisicao, alarmes, gerenciador.ultimo()));
+    if (!velha) {
+        ArquivoJson::gravarAtomico(caminhoComando(), gerenciador.ultimo()->paraContrato());
     }
 
     EstadoControlador novo;
