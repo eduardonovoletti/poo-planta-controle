@@ -145,6 +145,78 @@ após 5 ciclos sem comando novo.
 | **Command** | `ComandoAtuacao`, `GerenciadorComandos` | o pedido de atuação vira um objeto com id, situação (pendente, confirmado, expirado) e acompanhamento |
 | **Repository** | `RepositorioEstado` (C++), `RepositorioHistorico` (Python) | esconder o formato do arquivo e do SQLite; o resto do código não conhece JSON de estado nem SQL |
 
+**Diagrama de classes (resumo).** Os diagramas completos, com atributos e métodos, estão em
+[docs/ARQUITETURA.md](docs/ARQUITETURA.md): seção 3 (C++) e seção 8.3 (Python).
+
+```mermaid
+classDiagram
+    direction LR
+    class Controlador {
+        +processarCiclo(agora) ResultadoCiclo
+    }
+    class PoliticaControle {
+        <<interface>>
+        +decidir(aquisicao) Atuacao
+        +nome() string
+        +memoria() optional~Atuacao~
+        +restaurar(memoria)
+    }
+    class PoliticaLigaDesliga
+    class PoliticaProporcional
+    class GerenciadorComandos {
+        +observar(aquisicao)
+        +emitir(atuacao) ComandoAtuacao
+    }
+    class ComandoAtuacao {
+        +acompanhar(ultimoComando, ciclo, expirou)
+        +paraContrato() json
+    }
+    class RepositorioEstado {
+        +carregar() EstadoControlador
+        +salvar(estado)
+    }
+    class AvaliadorAlarmes {
+        +avaliar(aquisicao) vector~Alarme~
+    }
+    class RegraLimite
+    class Alarme
+    class LeitorAquisicao {
+        +ler(caminho)$ Aquisicao
+    }
+    class Aquisicao
+    class Medicao
+    class Atuacao
+    class Telemetria {
+        +montar(aquisicao, alarmes, comando)$ json
+    }
+    class ArquivoJson {
+        +ler(caminho)$ json
+        +gravarAtomico(caminho, json)$
+    }
+
+    PoliticaControle <|.. PoliticaLigaDesliga
+    PoliticaControle <|.. PoliticaProporcional
+    Controlador *-- PoliticaControle : Strategy
+    Controlador *-- AvaliadorAlarmes
+    Controlador *-- RepositorioEstado : Repository
+    Controlador ..> GerenciadorComandos : um por ciclo
+    GerenciadorComandos o-- ComandoAtuacao : Command
+    AvaliadorAlarmes *-- RegraLimite
+    RegraLimite ..> Alarme : cria
+    Controlador ..> LeitorAquisicao
+    LeitorAquisicao ..> Aquisicao : cria
+    Aquisicao *-- Medicao
+    Aquisicao *-- Atuacao
+    ComandoAtuacao *-- Atuacao
+    Controlador ..> Telemetria
+    Controlador ..> ArquivoJson
+    RepositorioEstado ..> ArquivoJson
+```
+
+No supervisório (Python), `app.py` usa `LeitorTelemetria` (cria `Telemetria`),
+`MonitorAquisicao` (cria `Diagnostico`) e `RepositorioHistorico` (guarda e devolve
+`RegistroHistorico` no SQLite, padrão Repository).
+
 As duas políticas se comportam de forma diferente: com o nível em 58 % e a bomba ligada, o
 liga-desliga mantém 100 % (histerese) e o proporcional pede 53,3 %. Observer foi avaliado
 para os alarmes e não foi adotado ([docs/ARQUITETURA.md](docs/ARQUITETURA.md), seção 7).
@@ -159,6 +231,18 @@ make cobertura ETAPA=03 PYTHON=.venv/bin/python   # relatórios em build/relator
 - `make test` roda os testes do professor, 12 executáveis autorais C++
   (`tests/cpp/autorais_*.cpp`) e 56 casos autorais Python (`tests/autorais_*.py`).
 - `make cobertura` gera `build/relatorios/cpp/index.html` e `build/relatorios/python/index.html`.
+
+**Análise da cobertura** (07/12/2026, branch `projeto/04-entrega`):
+
+| Parte | Linhas | Ramos | Lacunas e por quê |
+|---|---|---|---|
+| Python autoral (`supervisor/`) | 98 % (linhas e ramos juntos, como o coverage.py calcula) | 3 ramos parciais em 134 | `app.py` linha 17 (`sys.path.insert`: os testes já põem a raiz no caminho) e o ramo falso de `if __name__ == "__main__"`; `telemetria.py` linha 89 (`KeyError` de `Telemetria.leitura`, inalcançável porque o leitor exige um nível e uma temperatura) |
+| C++ autoral (`controlador/`, sem `vendor/`) | 95,4 % | 52,0 % | `main.cpp` com 57 %: o Makefile não liga o `main` aos testes autorais; o modo contínuo e o `--ajuda` foram conferidos à mão com a planta real (matriz abaixo). `telemetria.cpp` com 87,5 %: as linhas "faltando" (35, 40, 42 e 48) são continuações das listas de inicialização do JSON, que o gcov atribui à primeira linha; os testes conferem todos os campos publicados |
+
+Muitos dos ramos C++ não cobertos são ramos de exceção que o compilador gera (por exemplo,
+falha de alocação ao montar `std::string`), e não decisões do nosso código. Cobertura mostra o
+que foi executado, não que o resultado está certo: por isso cada teste foi conferido também
+introduzindo um defeito de propósito e vendo o teste falhar (registrado no `AI_LOG.md`).
 - A matriz abaixo liga cada objeto e método ao requisito, ao caso (comum, fronteira ou falha),
   ao resultado esperado, ao teste e à lacuna conhecida.
 
