@@ -92,6 +92,39 @@ def mostrar_alarmes(telemetria, obsoleta):
         (st.error if alarme.severidade == "critico" else st.warning)(texto)
 
 
+def grafico_linha(campo):
+    """Especificação Vega-Lite de uma grandeza ao longo dos ciclos.
+
+    É a mesma estrutura que o st.line_chart gera (linha, ponto mais próximo do mouse
+    com dica e zoom), escrita direto em dicionário. O st.line_chart monta o gráfico
+    pelo altair, que valida o esquema inteiro a cada chamada: os dois gráficos levavam
+    quase 1 s por atualização, o mesmo tempo do intervalo da tela.
+    """
+    return {
+        "height": 220,
+        "encoding": {
+            "x": {"field": "ciclo", "type": "quantitative", "title": "ciclo",
+                  "axis": {"grid": False, "tickMinStep": 1}},
+            "y": {"field": campo, "type": "quantitative", "title": campo},
+            "tooltip": [{"field": "ciclo", "type": "quantitative"},
+                        {"field": campo, "type": "quantitative"}],
+        },
+        "params": [
+            {"name": "mais_proximo", "views": ["pontos"],
+             "select": {"type": "point", "fields": ["ciclo"], "nearest": True,
+                        "on": "mousemove", "clear": "mouseleave"}},
+            {"name": "zoom", "views": ["linha"], "bind": "scales",
+             "select": {"type": "interval", "encodings": ["x", "y"]}},
+        ],
+        "layer": [
+            {"name": "linha", "mark": {"type": "line"}},
+            {"name": "pontos", "mark": {"type": "point", "opacity": 0}},
+            {"mark": {"type": "point", "filled": True, "size": 65},
+             "transform": [{"filter": {"param": "mais_proximo", "empty": False}}]},
+        ],
+    }
+
+
 def mostrar_historico(repositorio, sessao_atual):
     st.subheader("Histórico")
     sessoes = repositorio.sessoes()
@@ -115,10 +148,10 @@ def mostrar_historico(repositorio, sessao_atual):
     grafico_nivel, grafico_temperatura = st.columns(2)
     with grafico_nivel:
         st.markdown("**Nível LT-01 (%)**")
-        st.line_chart(tabela, x="ciclo", y="nivel", height=220)
+        st.vega_lite_chart(tabela, grafico_linha("nivel"), width="stretch")
     with grafico_temperatura:
         st.markdown("**Temperatura TT-01 (C)**")
-        st.line_chart(tabela, x="ciclo", y="temperatura", height=220)
+        st.vega_lite_chart(tabela, grafico_linha("temperatura"), width="stretch")
     st.dataframe(tabela, hide_index=True)
     st.download_button("Exportar CSV desta consulta", exportar_csv(registros),
                        file_name=f"historico_{sessao}.csv", mime="text/csv")
