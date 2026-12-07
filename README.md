@@ -14,14 +14,36 @@
 | [AI_LOG.md](AI_LOG.md) | registro de uso de IA |
 
 Situação: etapas 00 e 01 integradas na `main`. Etapa 02 implementada na branch
-`projeto/02-controle`: `make test ETAPA=02` passa com os 17 testes do professor e
-12 executáveis autorais C++. Falta a revisão da PR.
+`projeto/02-controle`, aguardando a revisão da PR. Etapa 03 (supervisório) implementada na
+branch `projeto/03-supervisor`, criada a partir da 02: `make test ETAPA=03` passa com os
+19 testes do professor, 12 executáveis autorais C++ e 46 casos autorais Python.
+
+## Como rodar o supervisório (etapa 03)
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+make build
+
+# três terminais, na raiz do repositório
+make planta PYTHON=.venv/bin/python
+./build/controlador --dados dados --politica proporcional   # ou liga-desliga (padrão)
+make supervisor PYTHON=.venv/bin/python                     # abre em http://localhost:8501
+```
+
+A tela lê só `dados/telemetria.json` e guarda o histórico em `dados/historico.sqlite3`
+(escrito só por ela). A telemetria com mais de **3 s** é marcada como `AQUISICAO_OBSOLETA`;
+ausente ou inválida, como `AQUISICAO_INDISPONIVEL`. Quando a planta ou o controlador voltam,
+a próxima telemetria válida limpa o aviso sozinha, sem reiniciar a tela. O histórico só
+registra o que a tela leu enquanto estava aberta. Detalhes em
+[docs/ARQUITETURA.md](docs/ARQUITETURA.md), seção 8.
 
 ## Matriz de testes autorais
 
 Tipo de caso: **C** = comum, **F** = fronteira, **X** = falha.
-Os testes ficam em `tests/cpp/autorais_<arquivo>.cpp`; a coluna "Teste" indica
-`<arquivo>::<função>`. Todos rodam com `make test`.
+Os testes C++ ficam em `tests/cpp/autorais_<arquivo>.cpp`; a coluna "Teste" indica
+`<arquivo>::<função>`. Os testes Python ficam em `tests/autorais_<arquivo>.py` e aparecem como
+`<arquivo>.py::<método>`. Todos rodam com `make test`.
 
 | Objeto/método | Requisito | Caso | Resultado esperado | Teste | Tipo | Lacuna conhecida |
 |---|---|---|---|---|---|---|
@@ -103,11 +125,57 @@ Os testes ficam em `tests/cpp/autorais_<arquivo>.cpp`; a coluna "Teste" indica
 | `Controlador::processarCiclo` | 5, 8 | ciclo 1 (`ultimo_comando` 0), ciclo 2 (1), ciclo 3 obsoleto (2) | telemetria: pede 1 pendente; planta confirmou 1 e pede 2; sem comando novo, mostra o 2 confirmado | `controlador::testaTelemetriaMostraComandoEConfirmacao` | C | — |
 | `Controlador::processarCiclo` | 5, 6 | comando 2 aceito; controlador volta com `comando_expirado` (dado velho e depois novo) | comando 2 expirado na telemetria; depois retoma com id 3 | `controlador::testaExpiracaoAposPausaDoControlador` | C/F | — |
 | `Controlador` construtor | 6 | política nula | `invalid_argument` | `controlador::testaPoliticaNulaRecusada` | X | — |
+| `LeitorTelemetria::converter` | 5, 8 | telemetria do controlador (sessão, ciclo 3, 48,5 % / 26,2 °C, 75/20, comando 3) | todos os campos preservados; timestamp em UTC | `telemetria.py::test_telemetria_valida_preserva_os_dados` | C | — |
+| `LeitorTelemetria::converter` | 7, 8 | `NIVEL_BAIXO` crítico e `TEMP_ALTA` aviso | lidos na ordem, com severidade | `telemetria.py::test_alarmes_sao_lidos_na_ordem` | C | — |
+| `LeitorTelemetria::converter` | 5 | sem `comando_solicitado`; com ele nulo | aceitos (o teste do professor não tem o campo) | `telemetria.py::test_sem_comando_solicitado_e_aceita` | F | — |
+| `LeitorTelemetria::converter` | 6 | valores 0 e 100, ciclo 1; −0,001 e 100,001 | extremos aceitos; fora da faixa recusados | `telemetria.py::test_fronteiras_de_valores` | F | — |
+| `LeitorTelemetria::converter` | 6 (tipo incompatível) | 19 casos: versão `true`/2, ciclo `"3"`/3.0/0, sessão vazia, bomba `"75"`/`true`, atuador extra, motivo desconhecido, alarme incompleto, situação `recusado`, comando id 0 ou bomba 101... | `ErroTelemetria` | `telemetria.py::test_tipos_errados_sao_recusados` | X | — |
+| `LeitorTelemetria::converter` | 6 (unidade/tipo) | nível em `C`, temperatura em `%`, `pressao`, status `falha` com valor nulo, tag vazia, sem temperatura, nível duplicado, campo extra, lista vazia | `ErroTelemetria` | `telemetria.py::test_leituras_incoerentes_sao_recusadas` | X | — |
+| `LeitorTelemetria::converter` | 5, 6 | cada um dos 10 campos obrigatórios faltando; campo desconhecido | `ErroTelemetria` | `telemetria.py::test_campos_faltando_ou_extras_sao_recusados` | X | — |
+| `LeitorTelemetria::converter_timestamp` | 6 | 29/02/2024; sem `T`, sem `Z`, mês sem zero, 30/02, hora 24, vazio, número | o primeiro aceito; os demais recusados | `telemetria.py::test_timestamp_fora_do_formato_e_recusado` | F/X | — |
+| `LeitorTelemetria::ler` | 6 (ausente, JSON inválido) | ausente, `{`, vazio, `null`, `[]`, `{}`, texto, `NaN`, `Infinity`, bytes não UTF-8 | `ErroTelemetria` ("ausente" no primeiro) | `telemetria.py::test_documentos_invalidos_e_arquivo_ausente` | X | — |
+| `LeitorTelemetria::ler` | 5 | arquivo válido | mesma `Telemetria` que `converter` | `telemetria.py::test_ler_arquivo_valido` | C | — |
+| `Telemetria::confirmacao` | 5, 8 | comando 3 com `ultimo_comando` 2 | `aguardando`, texto com #3 e #2 | `telemetria.py::test_planta_ainda_nao_aceitou` | C | — |
+| `Telemetria::confirmacao` | 5, 8 | `ultimo_comando` 3 e 4 para o comando 3 | `confirmado` (o limite é `>=`) | `telemetria.py::test_ultimo_comando_igual_ao_id_confirma` | F | — |
+| `Telemetria::confirmacao` | 5, 6, 8 | comando 3 `expirado` com `ultimo_comando` 3 | `expirado` prevalece sobre confirmado | `telemetria.py::test_expirado_prevalece` | C | — |
+| `Telemetria::confirmacao` | 8 | sem comando | `sem_comando` | `telemetria.py::test_sem_comando` | F | — |
+| `Telemetria::idade` | 8 | agora; +2,5 s | 0 s; 2,5 s | `diagnostico.py::test_idade_conta_desde_o_timestamp` | C | — |
+| `Telemetria::idade`, `MonitorAquisicao::avaliar` | 6, 7 | timestamp 10 s no futuro | idade 0; sem diagnóstico | `diagnostico.py::test_timestamp_no_futuro_conta_como_idade_zero` | F | — |
+| `MonitorAquisicao::obsoleta` | 6, 7 (dados antigos) | 2,999 / 3,0 / 3,001 s | só 3,001 s é obsoleta (estrito) | `diagnostico.py::test_limite_de_obsolescencia_e_estrito` | F | — |
+| `MonitorAquisicao::avaliar` | 7 | 3 s; 10 s | nada; `AQUISICAO_OBSOLETA` aviso com "10.0 s" | `diagnostico.py::test_obsoleta_gera_diagnostico` | C | — |
+| `MonitorAquisicao::indisponivel` | 6, 7 | `ErroTelemetria("telemetria.json ausente")` | `AQUISICAO_INDISPONIVEL` crítico com o motivo | `diagnostico.py::test_indisponivel_leva_o_motivo` | C | — |
+| `MonitorAquisicao` construtor | 7 | limite 10 (10 s e 10,5 s); 0, −1, NaN, infinito, `"3"`, `True` | 10,5 s obsoleta; inválidos `ValueError` | `diagnostico.py::test_limite_configuravel_e_validado` | F/X | — |
+| `RepositorioHistorico::registrar`/`consultar` | 9 | telemetria com 2 alarmes e comando | registro igual campo a campo; alarmes `NIVEL_BAIXO;TEMP_ALTA` | `historico.py::test_registro_guarda_os_campos_da_telemetria` | C | — |
+| `RegistroHistorico::de_telemetria` | 9 | sem comando e sem alarmes | `comando_id` e situação nulos; alarmes vazio | `historico.py::test_sem_comando_e_sem_alarme` | F | — |
+| `RepositorioHistorico::registrar` | 9 (sem duplicar) | mesmo par 6 vezes; depois com nível 99 | `True` só na primeira; 1 linha; primeiro valor (50) preservado | `historico.py::test_mesma_sessao_e_ciclo_nao_duplica` | F | — |
+| `RepositorioHistorico::registrar`/`contar` | 6 (reinício), 9 | s1 ciclos 1 e 2; s2 ciclo 1 | 3 linhas; 2 em s1 e 1 em s2 | `historico.py::test_ciclo_novo_e_sessao_nova_sao_registrados` | C | — |
+| `RepositorioHistorico::consultar` | 9 | ciclos 3, 1, 2 registrados fora de ordem; sessão inexistente | ciclos 1, 2, 3 com os níveis certos; lista vazia | `historico.py::test_consulta_por_sessao_em_ordem_de_ciclo` | C | — |
+| `RepositorioHistorico::consultar` | 9 | 5 ciclos; últimos 2, 1, 5, 50; 0, −1, 2.0, `True` | [4, 5]; [5]; 5; 5; inválidos `ValueError` | `historico.py::test_ultimos_limita_aos_mais_recentes` | F/X | — |
+| `RepositorioHistorico::sessoes` | 9 | vazio; antiga e nova; antiga recebe outro ciclo | []; nova primeiro; antiga primeiro | `historico.py::test_sessoes_da_mais_recente_para_a_mais_antiga` | C | — |
+| `RepositorioHistorico` construtor | 9 (reiniciar a tela) | outra instância no mesmo arquivo | ciclos 1 e 2 lidos; registrar o 2 de novo não duplica | `historico.py::test_historico_persiste_apos_reabrir` | C | — |
+| `RepositorioHistorico` construtor | 6, 9 | arquivo que não é SQLite; pasta que é arquivo | `ErroHistorico`; arquivo intacto | `historico.py::test_arquivo_que_nao_e_banco_gera_erro_historico`, `test_pasta_impossivel_gera_erro_historico` | X | — |
+| esquema do banco | 9 | `PRAGMA table_info` | chave primária (sessao, ciclo) | `historico.py::test_chave_primaria_no_banco` | C | — |
+| `exportar_csv` | 9 | consulta s1 últimos 2 (com s2 no banco) | cabeçalho + só ciclos 3 e 4 de s1 | `historico.py::test_csv_tem_cabecalho_e_os_registros_consultados` | C | — |
+| `exportar_csv` | 9 | nulos; lista vazia; sessão com vírgula e aspas | campos vazios; só cabeçalho; texto escapado e relido igual | `historico.py::test_campos_nulos_viram_vazio_e_sem_registros_so_cabecalho`, `test_sessao_com_virgula_e_aspas_e_escapada` | F | — |
+| `app.py` (tela) | 8 | telemetria recente, comando 3 aceito | tabela de leituras exata; atuação observada 75/20 e solicitada 100/0; "Planta confirmou o comando #3."; idade 0,0 s; nenhum aviso | `tela.py::test_mostra_leituras_unidades_atuacao_e_confirmacao` | C | — |
+| `app.py` (tela) | 5, 8 | comando 3 com `ultimo_comando` 2 | "Comando #3 aguardando a planta (último aceito: #2)." | `tela.py::test_comando_aguardando_confirmacao` | C | — |
+| `app.py` (tela) | 7, 8 | `NIVEL_BAIXO` crítico e `TEMP_ALTA` aviso; sem alarmes | erro e aviso com código e mensagem; "Nenhum alarme ativo." | `tela.py::test_alarmes_aparecem_com_severidade`, `test_sem_alarmes` | C | — |
+| `app.py` (tela) | 6, 7, 8 | timestamp 30 s atrás | aviso `AQUISICAO_OBSOLETA`; leituras ainda visíveis; idade ≥ 30 s | `tela.py::test_telemetria_antiga_gera_aquisicao_obsoleta` | C | — |
+| `app.py` (tela) | 8 | `motivo_seguro` `sem_arquivo` | aviso de estado seguro | `tela.py::test_estado_seguro_da_planta_e_avisado` | C | — |
+| `app.py` (tela) | 6, 7, 9 | ciclo 7 registrado; depois `{` e `{"versao": 1}` | erro `AQUISICAO_INDISPONIVEL`; sem leitura atual; histórico continua só com o ciclo 7 | `tela.py::test_telemetria_invalida_mostra_indisponivel_e_preserva_historico` | X | — |
+| `app.py` (tela) | 9 (sem duplicar) | 4 execuções e uma tela reiniciada no mesmo ciclo | 1 linha no banco e na tabela | `tela.py::test_atualizar_a_tela_nao_duplica_registros` | F | — |
+| `app.py` (tela) | 8, 9 | ciclos 1 a 3 | histórico com os 3; gráfico de nível e de temperatura; botão "Exportar CSV desta consulta" | `tela.py::test_historico_graficos_e_exportacao` | C | o conteúdo do CSV baixado pela tela não é lido no teste (o `AppTest` só expõe o link); o conteúdo é testado em `exportar_csv` com a mesma consulta |
+| `app.py` (tela) | 6 (reinício), 9 | sessões "antiga" (3 ciclos) e "nova" (2) | "nova" selecionada; trocar para "antiga" mostra 3; últimos 2 mostra [2, 3] | `tela.py::test_consulta_por_sessao_e_quantidade` | C | — |
+| `app.py` (tela) | 6, 9 | `historico.sqlite3` corrompido | erro "Histórico indisponível" sem exceção; leituras continuam | `tela.py::test_historico_corrompido_nao_derruba_a_tela` | X | — |
+| planta → controlador C++ → telemetria → tela | 1, 5, 8, 9 | planta seed 7 + `controlador --uma-vez` em dois ciclos | comando 1 aguardando; planta aceita o 1; tela mostra os valores da planta, a atuação aplicada e o comando 2 aguardando; histórico (1, 0, 1) e (2, 1, 2) | `fluxo_completo.py::test_planta_ate_a_tela` | C | só roda por `make test`, que informa o executável do controlador |
+| `app.py` atualização automática | 8 | `st.fragment(run_every=1)` com a planta rodando | a tela acompanha os ciclos sozinha | verificação manual no navegador (pendente) | — | o `AppTest` executa o script uma vez por `run()` e não espera o temporizador do fragmento |
 
 Os números de requisito se referem à seção 4 do enunciado: 1 processos e CLI; 2 grandezas e
 atuadores; 3 interface de política e duas estratégias; 4 padrões (Strategy, Command,
 Repository); 5 contrato e confirmação; 6 falhas, repetição, reinício e dados antigos;
-7 alarmes; 8 tela (a confirmação que o supervisório vai mostrar). Os testes foram conferidos provocando defeitos de propósito e observando a falha.
+7 alarmes e diagnósticos de aquisição; 8 tela (leituras, unidades, atuação, confirmação,
+alarmes, idade e gráficos); 9 histórico SQLite sem duplicação e exportação CSV.
+Os testes foram conferidos provocando defeitos de propósito e observando a falha.
 Os defeitos usados em cada etapa estão no `AI_LOG.md`.
 
 ---

@@ -1,6 +1,7 @@
-# Arquitetura do controlador C++
+# Arquitetura do controlador C++ e do supervisório
 
-Este documento descreve o desenho implementado do controlador.
+Este documento descreve o desenho implementado do controlador (seções 1 a 7) e do
+supervisório em Python (seção 8).
 A coluna **Etapa** das tabelas indica quando cada classe entrou.
 O documento é atualizado sempre que o código muda o desenho.
 Os parâmetros (alvos, faixas, alarmes e prazos) estão em [CENARIO.md](CENARIO.md).
@@ -376,3 +377,212 @@ seção 5): por isso o comando começa pendente e só fica confirmado pela plant
   e o liga-desliga e o proporcional já têm comportamentos claramente distintos.
 - **Instalar a nlohmann/json pelo `apt`.** Exigiria instalar em cada máquina e na CI.
   Copiar o cabeçalho único para `vendor/` compila em qualquer ambiente.
+
+## 8. Supervisório em Python (etapa 03)
+
+### 8.1. Restrições
+
+- A tela lê **somente** `dados/telemetria.json`. Ela não lê `planta.json`, não grava
+  comandos e não recalcula a política (enunciado, seção 5).
+- O único arquivo que o supervisório escreve é o seu histórico, `dados/historico.sqlite3`.
+  Assim cada arquivo continua com um único escritor.
+- `make supervisor` roda `streamlit run supervisor/app.py`; a pasta vem de `POO_DADOS`
+  (padrão `dados`), a mesma variável que o teste fornecido usa.
+- Toda a lógica fica fora de `app.py`, em classes testáveis sem abrir a tela. A tela só
+  coordena e desenha.
+
+### 8.2. Classes e responsabilidades
+
+| Classe | Arquivo | Responsabilidade | Conceito de POO / padrão |
+|---|---|---|---|
+| `LeitorTelemetria` | `supervisor/telemetria.py` | lê `telemetria.json` e converte em `Telemetria`; recusa JSON inválido, `NaN`/`Infinity`, campos faltando ou desconhecidos, tipos errados (`true` não é inteiro), unidade incompatível, valor fora de 0–100, timestamp fora do formato; toda falha vira `ErroTelemetria` | fronteira de entrada, como o `LeitorAquisicao` do C++ |
+| `Telemetria`, `Leitura`, `Atuadores`, `Alarme`, `ComandoSolicitado` | `supervisor/telemetria.py` | snapshot validado e imutável; `idade(agora)` (futuro conta como zero) e `confirmacao()` | objetos de valor imutáveis (`dataclass(frozen=True)`) |
+| `Confirmacao` | `supervisor/telemetria.py` | estado do último comando para a tela: `sem_comando`, `aguardando`, `confirmado` ou `expirado`, com o texto | objeto de valor |
+| `MonitorAquisicao`, `Diagnostico` | `supervisor/diagnostico.py` | `AQUISICAO_OBSOLETA` (idade > 3 s, estrito) e `AQUISICAO_INDISPONIVEL` (telemetria ausente ou inválida) | encapsula o limite de obsolescência |
+| `RepositorioHistorico`, `RegistroHistorico` | `supervisor/historico.py` | registra cada aquisição uma única vez por sessão/ciclo; consulta por sessão e últimos N ciclos; lista sessões; conta | **Repository** |
+| `exportar_csv` | `supervisor/historico.py` | CSV com cabeçalho e exatamente os registros consultados | função pura |
+| `ErroTelemetria`, `ErroHistorico` | — | uma exceção por fronteira, para a tela mostrar erro em vez de cair | hierarquia de exceções |
+| `app.py` | `supervisor/app.py` | lê, diagnostica, registra e desenha: aquisição (origem e idade), leituras, atuação observada e solicitada, confirmação, alarmes, gráficos, histórico e exportação | coordenação, sem regra de negócio |
+
+### 8.3. Diagrama de classes (UML)
+
+```mermaid
+classDiagram
+    direction LR
+
+    class LeitorTelemetria {
+        +ler(caminho)$ Telemetria
+        +converter(documento)$ Telemetria
+        +converter_timestamp(texto)$ datetime
+    }
+
+    class Telemetria {
+        +str sessao
+        +int ciclo
+        +datetime timestamp
+        +tuple~Leitura~ leituras
+        +Atuadores atuadores
+        +int ultimo_comando
+        +str erro_comando
+        +str motivo_seguro
+        +tuple~Alarme~ alarmes
+        +ComandoSolicitado comando_solicitado
+        +leitura(tipo) Leitura
+        +idade(agora) float
+        +confirmacao() Confirmacao
+    }
+
+    class Leitura {
+        +str tag
+        +str tipo
+        +float valor
+        +str unidade
+        +str status
+    }
+
+    class Atuadores {
+        +float bomba
+        +float aquecedor
+    }
+
+    class Alarme {
+        +str codigo
+        +str mensagem
+        +str severidade
+    }
+
+    class ComandoSolicitado {
+        +int id
+        +int ciclo_emissao
+        +Atuadores atuadores
+        +str situacao
+    }
+
+    class Confirmacao {
+        +str estado
+        +str texto
+    }
+
+    class MonitorAquisicao {
+        -float limite
+        +obsoleta(telemetria, agora) bool
+        +avaliar(telemetria, agora) Diagnostico
+        +indisponivel(erro)$ Diagnostico
+    }
+
+    class Diagnostico {
+        +str codigo
+        +str mensagem
+        +str severidade
+    }
+
+    class RepositorioHistorico {
+        -Path caminho
+        +registrar(telemetria) bool
+        +consultar(sessao, ultimos) list~RegistroHistorico~
+        +sessoes() list~str~
+        +contar(sessao) int
+    }
+
+    class RegistroHistorico {
+        +str sessao
+        +int ciclo
+        +str timestamp
+        +float nivel
+        +float temperatura
+        +float bomba
+        +float aquecedor
+        +int ultimo_comando
+        +int comando_id
+        +str comando_situacao
+        +str alarmes
+        +de_telemetria(telemetria)$ RegistroHistorico
+    }
+
+    class app {
+        <<modulo Streamlit>>
+        +painel(dados)
+        +main()
+    }
+
+    class ErroTelemetria
+    class ErroHistorico
+    class ValueError
+    class RuntimeError
+
+    LeitorTelemetria ..> Telemetria : cria
+    LeitorTelemetria ..> ErroTelemetria : lanca
+    Telemetria *-- Leitura
+    Telemetria *-- Atuadores
+    Telemetria *-- Alarme
+    Telemetria *-- ComandoSolicitado
+    ComandoSolicitado *-- Atuadores
+    Telemetria ..> Confirmacao : cria
+    MonitorAquisicao ..> Telemetria : avalia
+    MonitorAquisicao ..> Diagnostico : cria
+    RepositorioHistorico ..> RegistroHistorico : grava e devolve
+    RegistroHistorico ..> Telemetria : copia
+    RepositorioHistorico ..> ErroHistorico : lanca
+    ValueError <|-- ErroTelemetria
+    RuntimeError <|-- ErroHistorico
+    app ..> LeitorTelemetria
+    app ..> MonitorAquisicao
+    app ..> RepositorioHistorico
+```
+
+### 8.4. Fluxo de uma atualização da tela
+
+A parte dinâmica da página é um `st.fragment` que roda de novo a cada 1 s (dá para
+desligar na própria tela). Em cada atualização:
+
+1. `LeitorTelemetria.ler` lê `telemetria.json`. Se falhar, a tela mostra
+   `AQUISICAO_INDISPONIVEL` com o motivo, não mostra leitura atual e não registra nada.
+2. `RepositorioHistorico` abre (e cria, se preciso) `historico.sqlite3`. Se o banco estiver
+   corrompido, a tela mostra o erro e continua mostrando a telemetria.
+3. `MonitorAquisicao.avaliar` mostra `AQUISICAO_OBSOLETA` se a idade passa de 3 s.
+4. `RepositorioHistorico.registrar` grava a aquisição. Se o par sessão/ciclo já existe, nada muda.
+5. A tela mostra origem (sessão, ciclo, instante) e idade, a tabela de leituras com unidades,
+   a atuação observada ao lado da solicitada, a confirmação, os alarmes, os dois gráficos
+   (nível e temperatura por ciclo), a tabela do histórico e o botão de exportação CSV.
+   A consulta do histórico (sessão e últimos N ciclos) é a mesma que alimenta a tabela,
+   os gráficos e o CSV.
+
+### 8.5. Repository no supervisório
+
+| Padrão | Problema que resolve | Participantes | Como é testado | Alternativa mais simples e por que não |
+|---|---|---|---|---|
+| **Repository** | guardar e consultar o histórico sem a tela conhecer SQL, e definir a identidade do registro | `RepositorioHistorico`, `RegistroHistorico`, `app.py` | `autorais_historico`: deduplicação, sessão nova, ordem por ciclo, últimos N, reabrir o banco, banco corrompido, chave primária; `autorais_tela`: atualizar e reiniciar a tela não duplica | SQL direto no `app.py`: misturaria tela e persistência e só seria testável abrindo a tela |
+
+### 8.6. Decisões da etapa 03
+
+- **Identidade do registro = sessão/ciclo**, como no contrato. A chave primária do banco faz a
+  deduplicação com `INSERT OR IGNORE`. Essa regra fica no banco, e não numa checagem em
+  memória, então vale também entre reinícios da tela e entre várias abas abertas.
+- **O primeiro registro prevalece.** Reler o mesmo snapshot não altera a linha gravada.
+  Pelo contrato, um par sessão/ciclo é uma única aquisição, então um valor diferente para o
+  mesmo par indicaria erro de quem escreveu, e não uma correção.
+- **Validação estrita, como no controlador**: campos desconhecidos são recusados. A exceção
+  é `comando_solicitado`, que é opcional porque o teste fornecido monta a telemetria sem ele.
+- **Confirmação pela comparação de ids**: confirmado quando `ultimo_comando >= id` do
+  `comando_solicitado`. Em operação normal, cada telemetria traz o comando do ciclo
+  aguardando a planta e o `ultimo_comando` mostra o anterior já aceito. A tela não refaz
+  nenhuma conta da política.
+- **Telemetria obsoleta continua visível**, com a idade e o aviso, porque o último estado
+  conhecido ajuda o operador. Os alarmes dela recebem a observação de que podem não valer mais.
+- **O histórico só cresce enquanto a tela está aberta.** O Streamlit só executa o script com
+  um navegador conectado, e os snapshots guardam só o estado mais recente. Por isso o
+  histórico não promete ser completo (contrato, seção 6), e a tela avisa isso.
+- **Uma conexão por operação**, aberta e fechada a cada chamada. Assim nada fica aberto entre
+  atualizações, e não há cache de conexão preso a uma pasta antiga.
+- **Ordem da consulta**: por ciclo dentro de uma sessão (um leitor lento pode registrar fora
+  de ordem); sessões da que recebeu dado mais recentemente para a mais antiga.
+
+### 8.7. Alternativas avaliadas e não adotadas
+
+- **`st.cache_resource` para a conexão SQLite**: a conexão ficaria presa a uma pasta e a uma
+  thread, e o arquivo ficaria aberto entre testes. Abrir por operação custa pouco em SQLite local.
+- **`pandas.DataFrame.to_sql`**: sem um método de inserção próprio, não faz `INSERT OR IGNORE`,
+  e a deduplicação teria que ser feita antes, em memória.
+- **Recarregar a página inteira com `time.sleep` + `st.rerun()` no fim do script**: redesenharia
+  a página toda a cada segundo e faria o `AppTest` reexecutar o script sem parar. O
+  `st.fragment(run_every=...)` atualiza só o painel.
