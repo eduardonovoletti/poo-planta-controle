@@ -1,51 +1,199 @@
 # Planta, controlador e supervisório — projeto da dupla
 
-> **Em andamento.** Esta seção é da dupla e cresce a cada etapa; o README final
-> (cenário, compilação, execução dos três processos, parâmetros, padrões, persistência,
-> divisão de trabalho e limitações) será completado na etapa 04. O guia original do
-> starter continua abaixo, a partir de "Starter de POO".
+Projeto final de POO (2026/2). Uma planta simulada (tanque com nível e temperatura),
+um **controlador em C++** que decide bomba e aquecedor e um **supervisório em
+Python/Streamlit** que mostra a operação e guarda o histórico. Os três rodam em processos
+separados e conversam por arquivos JSON locais.
+
+**Fork de entrega:** [eduardonovoletti/poo-planta-controle](https://github.com/eduardonovoletti/poo-planta-controle),
+branch `main`. O guia original do professor continua mais abaixo, a partir de "Starter de POO".
 
 | Documento | Conteúdo |
 |---|---|
 | [docs/CENARIO.md](docs/CENARIO.md) | grandezas, alvos, políticas, alarmes, diagnósticos, prazos e limites da simulação |
-| [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | classes, UML, fluxo do ciclo, padrões e decisões |
-| [docs/PASSAGEM_ETAPA_02.md](docs/PASSAGEM_ETAPA_02.md) | o que existe e o que falta para a etapa 02 |
-| [docs/PROCESSO.md](docs/PROCESSO.md) | passo a passo do processo: origem do repositório, rotina de cada etapa e linha do tempo |
+| [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | classes, diagramas UML (C++ na seção 3, Python na seção 8.3), fluxo do ciclo, padrões e decisões |
+| [docs/CONTRATO.md](docs/CONTRATO.md) | contrato dos arquivos JSON (fornecido pelo professor) |
+| [docs/DEMONSTRACAO.md](docs/DEMONSTRACAO.md) | roteiro da demonstração de 10–12 minutos |
+| [docs/PROCESSO.md](docs/PROCESSO.md) | como o trabalho foi feito: rotina de cada etapa e linha do tempo |
 | [AI_LOG.md](AI_LOG.md) | registro de uso de IA |
 
-Situação: etapas 00, 01 e 02 integradas na `main` (a 02 pela PR #3, em 07/12/2026). Etapa 03
-(supervisório) implementada na branch `projeto/03-supervisor`, na PR da etapa 03:
-`make test ETAPA=03` passa com os 19 testes do professor, 12 executáveis autorais C++ e
-49 casos autorais Python.
+## 1. Cenário
 
-## Como rodar o supervisório (etapa 03)
+| Grandeza | Tag | Unidade | Alvo | Faixa de operação |
+|---|---|---|---|---|
+| nível | `LT-01` | `%` | 60 % | 55 a 65 % |
+| temperatura | `TT-01` | `C` | 40 °C | 38 a 42 °C |
+
+Atuadores: `bomba` (0–100 %, enche o tanque) e `aquecedor` (0–100 %). O líquido é consumido
+e perde calor a cada ciclo. Valores de equilíbrio do modelo: bomba 33,3 % e aquecedor 53,3 %
+a 40 °C; a temperatura máxima alcançável é 57,5 °C. As contas estão em
+[docs/CENARIO.md](docs/CENARIO.md), seção 3.
+
+**Alarmes** (calculados pelo controlador, limites inclusivos):
+
+| Código | Regra | Severidade |
+|---|---|---|
+| `NIVEL_BAIXO` | nível ≤ 20 % | crítico |
+| `NIVEL_ALTO` | nível ≥ 90 % | crítico |
+| `TEMP_ALTA` | temperatura ≥ 50 °C | aviso |
+
+**Diagnósticos de aquisição** (calculados pelo supervisório): `AQUISICAO_INDISPONIVEL`
+(telemetria ausente ou inválida) e `AQUISICAO_OBSOLETA` (telemetria com mais de 3 s).
+
+## 2. Dependências
+
+| Parte | O que precisa | Como obter |
+|---|---|---|
+| controlador C++ | `g++` com C++17 e `make` (testado com g++ 13.3) | `sudo apt install -y build-essential` |
+| biblioteca JSON do C++ | nlohmann/json 3.11.3, só cabeçalho | já está no repositório, em `controlador/vendor/nlohmann/` (licença MIT); nada a instalar |
+| planta | Python 3 (só biblioteca padrão) | `sudo apt install -y python3 python3-venv` |
+| supervisório e cobertura | Streamlit, pandas, coverage, gcovr (`requirements-dev.txt`) | ambiente virtual, abaixo |
+| cobertura C++ | `gcov` (vem com o g++) e `gcovr` (pelo `requirements-dev.txt`) | — |
+
+Num ambiente limpo (Ubuntu ou WSL), na raiz do repositório:
 
 ```bash
+sudo apt install -y build-essential python3 python3-venv
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-dev.txt
 make build
-
-# três terminais, na raiz do repositório
-make planta PYTHON=.venv/bin/python
-./build/controlador --dados dados --politica proporcional   # ou liga-desliga (padrão)
-make supervisor PYTHON=.venv/bin/python                     # abre em http://localhost:8501
 ```
 
-A tela lê só `dados/telemetria.json` e guarda o histórico em `dados/historico.sqlite3`
-(escrito só por ela). A telemetria com mais de **3 s** é marcada como `AQUISICAO_OBSOLETA`;
-ausente ou inválida, como `AQUISICAO_INDISPONIVEL`. Quando a planta ou o controlador voltam,
-a próxima telemetria válida limpa o aviso sozinha, sem reiniciar a tela. O histórico só
-registra o que a tela leu enquanto estava aberta. Quando a planta reinicia, o seletor de
-sessão do histórico passa sozinho para a sessão nova; uma sessão escolhida à mão continua
-selecionada até a próxima troca. Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md), seção 8.
+No WSL, deixe o repositório no disco do Linux (por exemplo `/root/poo-planta-controle`), e não em
+`/mnt/c`: lá, importar o Streamlit levou 33 s (1,7 s no disco do Linux), e a primeira abertura
+da tela, cerca de 85 s.
 
-No WSL, o `python3 -m venv` precisa do pacote do sistema (`sudo apt install -y python3.14-venv`
-para o Python 3.14). Com o repositório em `/mnt/c`, crie o ambiente no disco do Linux, por
-exemplo `python3 -m venv $HOME/poo-venv`, e passe `PYTHON=$HOME/poo-venv/bin/python` ao `make`:
-com o `.venv` em `/mnt/c`, importar o Streamlit levou 33 s (1,7 s no disco do Linux) e a
-primeira abertura da tela, cerca de 85 s.
+## 3. Como executar os três processos
 
-## Matriz de testes autorais
+Abra três terminais na raiz do repositório:
+
+```bash
+# terminal 1: planta (1 ciclo por segundo; Ctrl+C encerra)
+make planta PYTHON=.venv/bin/python
+
+# terminal 2: controlador em modo contínuo
+./build/controlador --dados dados                        # política liga-desliga (padrão)
+./build/controlador --dados dados --politica proporcional
+
+# terminal 3: supervisório, em http://localhost:8501
+make supervisor PYTHON=.venv/bin/python
+```
+
+A ordem de início não importa. Enquanto a planta não publicou nada, o controlador avisa
+na saída de erro e tenta de novo, e a tela mostra `AQUISICAO_INDISPONIVEL`.
+
+## 4. Parâmetros
+
+**Controlador** (`./build/controlador --ajuda`):
+
+| Opção | Efeito | Padrão |
+|---|---|---|
+| `--dados DIR` | pasta dos arquivos JSON (obrigatória) | — |
+| `--uma-vez` | processa uma aquisição e encerra | modo contínuo |
+| `--intervalo-ms N` | pausa entre leituras no modo contínuo (50 a 60000) | 500 |
+| `--politica NOME` | `liga-desliga` ou `proporcional` | `liga-desliga` |
+
+Retorno: 0 ok; 1 aquisição ou arquivo inválido; 2 argumentos inválidos.
+
+**Planta** (`python3 -m planta.simulador`): `--dados` (padrão `dados`), `--seed` (7),
+`--passos` (0 = até Ctrl+C), `--intervalo` (1 s), `--timeout-comando` (5 ciclos).
+
+**Supervisório:** a variável `POO_DADOS` troca a pasta lida (padrão `dados`). A tela se
+atualiza a cada 1 s e pode ser pausada pelo botão no topo.
+
+**Políticas** (valores fixos no código, explicados em [docs/CENARIO.md](docs/CENARIO.md), seção 5):
+
+| Política | Nível | Temperatura |
+|---|---|---|
+| liga-desliga com histerese | faixa 55–65 % | faixa 38–42 °C |
+| proporcional | alvo 60 %, base 33,3 %, Kp 10 | alvo 40 °C, base 53,3 %, Kp 10 |
+
+**Prazos:** dado obsoleto acima de 3 s (o limite exato ainda vale); a planta expira o comando
+após 5 ciclos sem comando novo.
+
+## 5. Contratos e comunicação
+
+| Arquivo | Escritor (único) | Leitores |
+|---|---|---|
+| `dados/planta.json` | planta | controlador |
+| `dados/comando_planta.json` | controlador | planta |
+| `dados/telemetria.json` | controlador | supervisório |
+| `dados/controlador_estado.json` | controlador | controlador (próxima execução) |
+| `dados/historico.sqlite3` | supervisório | supervisório |
+
+- **Identidade de uma aquisição:** o par sessão + ciclo. O `timestamp` só mede a idade do dado.
+- **Gravação atômica:** cada escritor grava o JSON completo num arquivo temporário da mesma
+  pasta e o renomeia por cima do destino. Um leitor nunca vê um arquivo pela metade.
+- **Confirmação:** cada comando tem um `id` crescente. A planta confirma publicando
+  `ultimo_comando` ≥ id. Sem comando novo por 5 ciclos, ela zera os atuadores (estado seguro).
+- **Dados antigos:** acima de 3 s, o controlador publica a telemetria mas não emite comando,
+  e a tela mostra `AQUISICAO_OBSOLETA`.
+- **Recuperação da comunicação:** nenhum processo precisa ser reiniciado. Quando a planta volta,
+  a próxima aquisição válida é processada normalmente; numa sessão nova, os ids antigos são
+  descartados. Quando o controlador volta, ele relê o estado salvo e continua os ids. A tela
+  limpa o diagnóstico sozinha na próxima telemetria válida.
+- A telemetria tem o campo extra `comando_solicitado` (id, ciclo de emissão, atuadores pedidos e
+  situação), para a tela mostrar a confirmação. Ele está descrito em [docs/ARQUITETURA.md](docs/ARQUITETURA.md), seção 6.1.
+
+## 6. Estratégias e padrões
+
+| Padrão | Onde | Por que |
+|---|---|---|
+| **Strategy** | `PoliticaControle` (interface), `PoliticaLigaDesliga`, `PoliticaProporcional` | trocar a regra de controle (`--politica`) sem mudar o `Controlador` |
+| **Command** | `ComandoAtuacao`, `GerenciadorComandos` | o pedido de atuação vira um objeto com id, situação (pendente, confirmado, expirado) e acompanhamento |
+| **Repository** | `RepositorioEstado` (C++), `RepositorioHistorico` (Python) | esconder o formato do arquivo e do SQLite; o resto do código não conhece JSON de estado nem SQL |
+
+As duas políticas se comportam de forma diferente: com o nível em 58 % e a bomba ligada, o
+liga-desliga mantém 100 % (histerese) e o proporcional pede 53,3 %. Observer foi avaliado
+para os alarmes e não foi adotado ([docs/ARQUITETURA.md](docs/ARQUITETURA.md), seção 7).
+
+## 7. Testes e cobertura
+
+```bash
+make test ETAPA=03 PYTHON=.venv/bin/python        # suíte completa: professor + autorais
+make cobertura ETAPA=03 PYTHON=.venv/bin/python   # relatórios em build/relatorios/
+```
+
+- `make test` roda os testes do professor, 12 executáveis autorais C++
+  (`tests/cpp/autorais_*.cpp`) e 49 casos autorais Python (`tests/autorais_*.py`).
+- `make cobertura` gera `build/relatorios/cpp/index.html` e `build/relatorios/python/index.html`.
+- A matriz abaixo liga cada objeto e método ao requisito, ao caso (comum, fronteira ou falha),
+  ao resultado esperado, ao teste e à lacuna conhecida.
+
+## 8. Persistência
+
+O supervisório guarda cada aquisição lida em `dados/historico.sqlite3`, com chave primária
+`(sessao, ciclo)` e `INSERT OR IGNORE`. Por isso a atualização da tela a cada segundo não duplica
+linhas, e o histórico continua lá depois de reiniciar a tela. A tela consulta por sessão (os últimos
+N ciclos), desenha os gráficos de nível e temperatura e exporta para CSV exatamente os registros
+consultados. O controlador guarda em `controlador_estado.json` só o necessário para continuar:
+último ciclo processado, último comando e memória da política.
+
+## 9. Divisão de trabalho
+
+| Integrante | GitHub | O que fez |
+|---|---|---|
+| Eduardo | `eduardonovoletti` | etapa 00 (ambiente, cenário, arquitetura e UML, [PR #1](https://github.com/eduardonovoletti/poo-planta-controle/pull/1)); etapa 01 (aquisição, gravação atômica, telemetria e CLI em C++, [PR #2](https://github.com/eduardonovoletti/poo-planta-controle/pull/2)); revisão das PRs #3 e #4; etapa 04 (README final e demonstração) |
+| Fabio | `fabiosegundo-wq` | etapa 02 (políticas, comandos com confirmação e expiração, alarmes e estado do controlador, [PR #3](https://github.com/eduardonovoletti/poo-planta-controle/pull/3)); etapa 03 (supervisório Streamlit, histórico SQLite e CSV, [PR #4](https://github.com/eduardonovoletti/poo-planta-controle/pull/4)) |
+
+Todo o trabalho foi reunido no fork do Eduardo: o Fabio entrou como colaborador e abriu as PRs
+das suas etapas para a `main` desse fork. Os commits de cada um mantêm a autoria, e as
+revisões estão registradas nas PRs. O uso de IA de cada etapa está no [AI_LOG.md](AI_LOG.md).
+
+## 10. Limitações
+
+- A dinâmica da planta é didática, sem calibração física, e o estado seguro é só zerar os atuadores.
+- Os arquivos guardam só o estado mais recente (snapshot). Se um leitor for mais lento que a
+  planta, ciclos podem faltar no histórico; ele não promete ser completo.
+- O histórico só registra o que a tela leu enquanto estava aberta.
+- A idade do dado usa o relógio local, então planta, controlador e tela precisam rodar na mesma máquina.
+- A gravação atômica não usa `fsync`: protege contra leitura pela metade, não contra queda de energia.
+- O controlador recusa campos extras no `planta.json`; uma versão nova da planta exige atualizar o controlador.
+- Os parâmetros das políticas são fixos no código, e não há comandos manuais pela tela (o
+  enunciado não os exige).
+- Sem a extensão por TCP: a comunicação é só por arquivos.
+
+## 11. Matriz de testes autorais
 
 Tipo de caso: **C** = comum, **F** = fronteira, **X** = falha.
 Os testes C++ ficam em `tests/cpp/autorais_<arquivo>.cpp`; a coluna "Teste" indica
