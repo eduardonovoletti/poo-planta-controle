@@ -10,6 +10,7 @@
 | [docs/CENARIO.md](docs/CENARIO.md) | grandezas, alvos, políticas, alarmes, diagnósticos, prazos e limites da simulação |
 | [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | classes, UML, fluxo do ciclo, padrões e decisões |
 | [docs/PASSAGEM_ETAPA_02.md](docs/PASSAGEM_ETAPA_02.md) | o que existe e o que falta para a etapa 02 |
+| [docs/PROCESSO.md](docs/PROCESSO.md) | passo a passo do processo: origem do repositório, rotina de cada etapa e linha do tempo |
 | [AI_LOG.md](AI_LOG.md) | registro de uso de IA |
 
 Situação: etapas 00 e 01 integradas na `main` (`make test ETAPA=01` passa com
