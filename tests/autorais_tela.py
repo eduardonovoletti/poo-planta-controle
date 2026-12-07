@@ -149,6 +149,26 @@ class TestTela(unittest.TestCase):
         executar(tela, self.dados)
         self.assertEqual(tabela(tela, "ciclo")["ciclo"].tolist(), [2, 3])
 
+    def test_historico_segue_a_sessao_nova_da_planta(self):
+        # A mesma tela aberta (mesmo estado dos widgets) enquanto a planta reinicia.
+        gravar_telemetria(self.dados, documento_recente(sessao="primeira", ciclo=1))
+        tela = abrir_tela(self.dados)
+        self.assertEqual(tela.selectbox[0].value, "primeira")
+        gravar_telemetria(self.dados, documento_recente(sessao="segunda", ciclo=1))
+        executar(tela, self.dados)
+        self.assertEqual(tela.selectbox[0].value, "segunda")
+        self.assertEqual(tabela(tela, "ciclo")["sessao"].tolist(), ["segunda"])
+        # A escolha manual do operador vale enquanto a sessão da planta não muda.
+        tela.selectbox[0].select("primeira")
+        executar(tela, self.dados)
+        gravar_telemetria(self.dados, documento_recente(sessao="segunda", ciclo=2))
+        executar(tela, self.dados)
+        self.assertEqual(tela.selectbox[0].value, "primeira")
+        self.assertEqual(tabela(tela, "ciclo")["sessao"].tolist(), ["primeira"])
+        gravar_telemetria(self.dados, documento_recente(sessao="terceira", ciclo=1))
+        executar(tela, self.dados)
+        self.assertEqual(tela.selectbox[0].value, "terceira")
+
     def test_historico_corrompido_nao_derruba_a_tela(self):
         gravar_telemetria(self.dados, documento_recente())
         (self.dados / ARQUIVO_HISTORICO).write_bytes(b"nao e banco" * 200)

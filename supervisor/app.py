@@ -100,7 +100,11 @@ def mostrar_historico(repositorio, sessao_atual):
         return
     indice = sessoes.index(sessao_atual) if sessao_atual in sessoes else 0
     filtro, quantidade = st.columns([3, 1])
-    sessao = filtro.selectbox("Sessão", sessoes, index=indice, key="sessao_historico")
+    # A chave do seletor inclui a sessão atual. Com chave fixa o Streamlit mantém a
+    # escolha anterior quando a planta reinicia, e trocar o valor por session_state
+    # disputa com o valor que o navegador reenvia a cada atualização automática.
+    # Assim o seletor nasce na sessão nova, e a escolha manual vale até a próxima troca.
+    sessao = filtro.selectbox("Sessão", sessoes, index=indice, key=f"sessao_historico:{sessao_atual}")
     ultimos = quantidade.number_input("Últimos ciclos", min_value=1, max_value=100000,
                                       value=ULTIMOS_PADRAO, step=50, key="ultimos_historico")
     registros = repositorio.consultar(sessao=sessao, ultimos=int(ultimos))
