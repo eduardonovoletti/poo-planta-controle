@@ -13,7 +13,7 @@ em cada uma. Ele complementa os outros documentos sem repetir o conteúdo deles:
 | [PASSAGEM_ETAPA_02.md](PASSAGEM_ETAPA_02.md) | o que falta para fechar a etapa 02 |
 | **PROCESSO.md** (este) | **como o trabalho é feito** e em que ponto está |
 
-Situação em 06/12/2026: etapas 00 e 01 integradas na `main`; etapa 02 em andamento.
+Situação em 06/12/2026: etapas 00 e 01 integradas na `main`; etapa 02 implementada na branch `projeto/02-controle`, aguardando PR.
 
 ---
 
@@ -253,9 +253,9 @@ integrante **revisa** a PR antes do merge. Depois do merge, volta-se ao Passo 1.
 Merge `7071943`. Resultado: `make test ETAPA=01` com **15 testes do professor e 8
 executáveis autorais C++**, todos passando.
 
-### Etapa 02 — controle (em andamento desde 06/12/2026)
+### Etapa 02 — controle (06/12/2026)
 
-Já feito na branch `projeto/02-controle`, só documentação até agora:
+Revisão e preparação, por Eduardo:
 
 | Commit | Conteúdo |
 |---|---|
@@ -264,39 +264,37 @@ Já feito na branch `projeto/02-controle`, só documentação até agora:
 | `b6dd558` | guia [PASSAGEM_ETAPA_02.md](PASSAGEM_ETAPA_02.md) |
 | `03be7ca` | AI_LOG da revisão |
 
+Implementação, por Fabio:
+
+| Commit | O que entrou | Ponto de atenção |
+|---|---|---|
+| `4e6a952`, `1c1e531` | este documento de processo | — |
+| `3f3f07c` | decisão: aquisição com mais de 3 s publica telemetria mas **não emite comando** (CENARIO 6.2) | sem comando novo, a planta vai sozinha ao estado seguro em 5 ciclos |
+| `49c1096` | `Alarme`, `RegraLimite`, `AvaliadorAlarmes`; alarmes publicados na telemetria | limites inclusivos testados em 19,9 / 20,0 / 20,1 |
+| `4b16dba` | **Strategy**: `PoliticaControle`, `PoliticaLigaDesliga`, `PoliticaProporcional` | nível 58 % com a bomba ligada: 100 % × 53,3 % |
+| `04c8f7c` | **Command**: `ComandoAtuacao`, `GerenciadorComandos` | próximo id = `max(id salvo, ultimo_comando) + 1`; um comando por aquisição |
+| `4f8f9ca` | **Repository**: `RepositorioEstado` em `controlador_estado.json` | arquivo inválido volta ao estado inicial com aviso, sem derrubar o controlador |
+| `066935b` | tudo ligado no `Controlador`; opção `--politica` | estado relido a cada ciclo e salvo só no fim |
+| (seguintes) | `ETAPA_ATUAL` = `02`, ARQUITETURA e UML, matriz, AI_LOG | — |
+
 ---
 
 ## 7. Estado atual (06/12/2026)
 
 | Verificação | Resultado |
 |---|---|
-| `make test ETAPA=01` | **PASSOU** — 15 testes, 8 executáveis autorais C++ |
-| `make test ETAPA=02` | **FALHA em 2 de 17** — `test_comando_aplicado_no_proximo_ciclo` e `test_mesmo_ciclo_nao_gera_novo_comando` (esperado: o comando ainda não foi implementado) |
-| `ETAPA_ATUAL` na `main` | `01` |
-
-### O que falta para fechar a etapa 02
-
-Detalhado em [PASSAGEM_ETAPA_02.md](PASSAGEM_ETAPA_02.md), seção 4. Em resumo:
-
-1. **Strategy**: `PoliticaControle`, `PoliticaLigaDesliga` (histerese, com memória) e
-   `PoliticaProporcional` (base + Kp × erro, limitada a 0–100). Há um teste obrigatório:
-   com o nível em 58 % e a bomba ligada, o liga-desliga mantém 100 % e o proporcional pede 53,3 %.
-2. **Command**: `ComandoAtuacao` e `GerenciadorComandos`. O controlador emite no máximo
-   um comando por aquisição e nunca renova o comando ao reler o mesmo ciclo.
-3. **Repository**: `RepositorioEstado` em `dados/controlador_estado.json`. É ele que faz
-   duas execuções `--uma-vez` sobre o mesmo ciclo deixarem o comando idêntico. Um
-   arquivo de estado inválido faz o controlador voltar ao estado inicial, sem cair.
-4. **Alarmes**: `RegraLimite`, `AvaliadorAlarmes` e `Alarme`, publicados em `alarmes`
-   na telemetria, com testes em 19,9 / 20,0 / 20,1.
-5. Opção `--politica liga-desliga|proporcional`.
-6. Decisões em aberto: emitir ou não comando com aquisição velha (> 3 s); como
-   reconciliar o id do comando quando o controlador reinicia.
-7. `ETAPA_ATUAL` = `02`, UML, matriz, AI_LOG, cobertura e PR.
+| `make test ETAPA=02` | **PASSOU** — 17 testes do professor, 12 executáveis autorais C++ |
+| planta real + controlador contínuo (25 ciclos, as duas políticas) | todos os comandos aceitos (`ultimo_comando` = id, `erro_comando` nulo); proporcional estabiliza em 60 % e 39,8 °C |
+| `ETAPA_ATUAL` na branch `projeto/02-controle` | `02` |
+| `ETAPA_ATUAL` na `main` | `01` (muda com o merge da PR da etapa 02) |
 
 ### Pendências de processo
 
+- Abrir a PR da etapa 02 e pedir a revisão do Eduardo.
 - Revisão cruzada das PRs #1 (etapa 00) e #2 (etapa 01) pelo segundo integrante.
 - Preencher no README os nomes e os usuários GitHub da dupla.
+- Conferir no enunciado os números de requisito das linhas da etapa 02 na matriz.
+- Rodar `make cobertura ETAPA=02` (exige o `.venv` com `requirements-dev.txt`).
 
 ---
 

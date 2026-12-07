@@ -3,6 +3,10 @@
 Documento para o integrante que vai implementar a etapa 02. Resume o que existe,
 o que falta e as convenções já usadas, para continuar sem reabrir decisões tomadas.
 
+> **Situação (06/12/2026): implementada** na branch `projeto/02-controle`. As decisões em aberto
+> da seção 4.3 foram tomadas e registradas em [CENARIO.md](CENARIO.md) (seção 6.2) e em
+> [ARQUITETURA.md](ARQUITETURA.md) (seção 6.1). Este guia fica como registro da passagem.
+
 ## 1. Como a dupla junta as contribuições
 
 - **Fork de entrega:** `eduardonovoletti/poo-planta-controle`. Todas as PRs vão para a
