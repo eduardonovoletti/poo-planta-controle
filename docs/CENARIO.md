@@ -99,8 +99,22 @@ do que consegue ler:
 O limite de obsolescência é estrito (> 3 s), diferente dos alarmes de medição: com
 3 s exatos ainda se toleram até 2 ciclos perdidos.
 
-Em aberto para a etapa 02: se o controlador deve deixar de emitir comando quando o
-`timestamp` do `planta.json` já estiver mais velho que 3 s no momento da leitura.
+### 6.2. Aquisição obsoleta no controlador (decidido na etapa 02)
+
+Quando o controlador lê um ciclo **inédito** cujo `timestamp` já tem **mais de 3 s**
+(por exemplo, um `planta.json` que ficou de uma execução anterior da planta), ele:
+
+- **publica a telemetria** normalmente, porque o dado é válido e o supervisório mostra a idade;
+- **não emite comando**: uma decisão sobre um nível que não representa mais o tanque
+  poderia ser aplicada quando a planta voltar;
+- informa o motivo na saída de erro e retorna 0, porque a aquisição não é inválida, só velha;
+- guarda o par sessão/ciclo como processado, para não reavaliar o mesmo arquivo.
+
+Sem comando novo, a planta vai sozinha para o estado seguro (atuadores zerados) depois
+de 5 ciclos. Por isso essa escolha é a de menor risco. O limite é o mesmo do supervisório
+(estrito, > 3 s), e a idade é medida com o relógio do controlador. Isso só vale porque
+planta e controlador rodam na mesma máquina. Um timestamp no futuro (relógio adiantado)
+é tratado como idade zero.
 
 Alarme descartado: um `TEMP_BAIXA` (por exemplo, abaixo de 30 °C) foi avaliado e retirado.
 A planta parte de 25 °C, então ele dispararia em toda partida normal, sem indicar
@@ -115,6 +129,7 @@ Os três alarmes de medição acima já atendem ao mínimo exigido.
 | operando | aquisição nova e válida | aplica a política e emite um comando por ciclo |
 | aguardando confirmação | comando emitido, mas `ultimo_comando` ainda é menor que o id | acompanha o id pendente |
 | aquisição repetida | mesmo par sessão/ciclo já processado | não emite comando novo |
+| aquisição obsoleta | ciclo inédito com `timestamp` mais velho que 3 s | publica a telemetria, não emite comando e avisa na saída de erro (seção 6.2) |
 | nova sessão | `sessao` diferente da anterior | descarta o ciclo e os ids antigos e recomeça o acompanhamento |
 
 ## 8. Prazos
@@ -123,7 +138,7 @@ Os três alarmes de medição acima já atendem ao mínimo exigido.
 |---|---|---|
 | intervalo da planta | 1 s por ciclo | padrão do simulador |
 | expiração do comando | 5 ciclos | padrão da planta (`--timeout-comando`); conta ciclos |
-| dado obsoleto | 3 s | conta tempo; calculado pelo supervisório (seção 6.1); avisa antes de a planta zerar os atuadores por expiração (≈5 s) |
+| dado obsoleto | 3 s | conta tempo; o supervisório usa para o diagnóstico (seção 6.1) e o controlador para não emitir comando (seção 6.2); avisa antes de a planta zerar os atuadores por expiração (≈5 s) |
 
 ## 9. Limites da simulação
 
