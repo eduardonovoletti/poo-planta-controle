@@ -294,7 +294,13 @@ Implementação, por Fabio, na branch `projeto/03-supervisor` (criada a partir d
 | `a489aca` | **Repository**: `RepositorioHistorico` em SQLite e `exportar_csv` | chave primária (sessão, ciclo) + `INSERT OR IGNORE`: atualizar a tela não duplica |
 | `6ecab7a` | tela Streamlit (`app.py`), testes da tela com `AppTest` e o caminho completo planta → controlador → tela | a tela só coordena; a parte dinâmica é um `st.fragment` atualizado a cada 1 s |
 | `a099103` | `ETAPA_ATUAL` = `03` | — |
-| (seguintes) | ARQUITETURA (seção 8, com UML), README (como rodar e matriz), este documento e AI_LOG | — |
+| `122262d` | ARQUITETURA (seção 8, com UML), README (como rodar e matriz) e este documento | — |
+| `149e871` | testes dos caminhos de falha apontados pela cobertura; propriedade sem uso removida | `app.py` 98 %, `diagnostico.py` e `historico.py` 100 %, `telemetria.py` 99 % |
+| `88a46ea` | AI_LOG da etapa 03 | — |
+| `46ca105` | o apoio dos testes da tela aplica `POO_DADOS` em toda execução | antes, reexecutar a tela lia a pasta `dados/` da raiz, e o teste de não duplicar passava sem olhar a pasta do teste |
+| `22c04e2` | o histórico acompanha a sessão nova quando a planta reinicia | achado na conferência no navegador; a chave do seletor inclui a sessão atual |
+| `e0d7470` | gráficos em Vega-Lite escrito em dicionário no lugar do `st.line_chart` | cada atualização do painel caiu de 0,8 s para 0,06 s, com o intervalo de 1 s |
+| (seguintes) | README, ARQUITETURA, este documento e AI_LOG com a conferência no navegador | — |
 
 ---
 
@@ -303,8 +309,10 @@ Implementação, por Fabio, na branch `projeto/03-supervisor` (criada a partir d
 | Verificação | Resultado |
 |---|---|
 | `make test ETAPA=02` | **PASSOU** — 17 testes do professor, 12 executáveis autorais C++ |
-| `make test ETAPA=03` (branch `projeto/03-supervisor`) | **PASSOU** — 19 testes do professor, 12 executáveis autorais C++ e 48 casos autorais Python |
+| `make test ETAPA=03` (branch `projeto/03-supervisor`) | **PASSOU** — 19 testes do professor, 12 executáveis autorais C++ e 49 casos autorais Python |
 | planta real + controlador contínuo + tela (14 ciclos, proporcional) | sem exceção na tela; 1 linha por sessão/ciclo no histórico; `AQUISICAO_OBSOLETA` depois que a planta parou; servidor Streamlit responde em `/_stcore/health` |
+| tela no navegador: `make supervisor`, controlador contínuo e planta real (15 ciclos, 10 s parada, sessão nova com 35 ciclos), página no Edge sem janela lida a cada 1 s pelo protocolo de depuração | a página não recarregou; ciclo e histórico subiram 1 por segundo; `AQUISICAO_OBSOLETA` com 4,7 s depois da parada, e a idade cresceu 1 s por segundo; a sessão nova apareceu no histórico já na primeira atualização (1 de 1); a sessão antiga, escolhida à mão, continuou selecionada por 10 s enquanto o topo seguia a nova; banco com 15 e 34 linhas, uma por ciclo; log do servidor sem erro |
+| tempo de uma atualização do painel (cProfile, 120 ciclos no histórico) | 0,06 s (0,8 s com o `st.line_chart`) |
 | planta real + controlador contínuo (25 ciclos, as duas políticas) | todos os comandos aceitos (`ultimo_comando` = id, `erro_comando` nulo); proporcional estabiliza em 60 % e 39,8 °C |
 | `ETAPA_ATUAL` na branch `projeto/02-controle` | `02` |
 | `ETAPA_ATUAL` na branch `projeto/03-supervisor` | `03` |
@@ -312,14 +320,12 @@ Implementação, por Fabio, na branch `projeto/03-supervisor` (criada a partir d
 
 ### Pendências de processo
 
-- Abrir a PR da etapa 02 e pedir a revisão do Eduardo.
+- Revisão do Eduardo na PR #3 (etapa 02).
 - Revisão cruzada das PRs #1 (etapa 00) e #2 (etapa 01) pelo segundo integrante.
 - Preencher no README os nomes e os usuários GitHub da dupla.
-- Rodar `make cobertura ETAPA=02` com o `.venv` (no WSL, exige antes
-  `sudo apt install -y python3.14-venv`).
+- Rodar `make cobertura ETAPA=02` com o `.venv` (o `python3.14-venv` foi instalado no WSL em
+  07/12/2026).
 - Integrar a PR da etapa 02 e só então abrir a PR da etapa 03 (`projeto/03-supervisor`).
-- Conferir no navegador a atualização automática da tela com a planta rodando (o `AppTest`
-  não cobre o temporizador do fragmento).
 
 ---
 

@@ -545,7 +545,7 @@ desligar na própria tela). Em cada atualização:
    a atuação observada ao lado da solicitada, a confirmação, os alarmes, os dois gráficos
    (nível e temperatura por ciclo), a tabela do histórico e o botão de exportação CSV.
    A consulta do histórico (sessão e últimos N ciclos) é a mesma que alimenta a tabela,
-   os gráficos e o CSV.
+   os gráficos e o CSV. O seletor de sessão começa na sessão da telemetria atual.
 
 ### 8.5. Repository no supervisório
 
@@ -576,6 +576,16 @@ desligar na própria tela). Em cada atualização:
   atualizações, e não há cache de conexão preso a uma pasta antiga.
 - **Ordem da consulta**: por ciclo dentro de uma sessão (um leitor lento pode registrar fora
   de ordem); sessões da que recebeu dado mais recentemente para a mais antiga.
+- **O histórico acompanha a sessão atual.** A chave do seletor de sessão inclui a sessão da
+  telemetria. Quando a planta reinicia, o Streamlit cria um seletor novo, que já começa na
+  sessão nova; a escolha manual do operador vale até a próxima troca. Com a chave fixa, o
+  Streamlit guardava a escolha anterior e os gráficos ficavam na sessão antiga (achado na
+  conferência no navegador; coberto por `test_historico_segue_a_sessao_nova_da_planta`).
+- **Gráficos em Vega-Lite escrito em dicionário.** O `st.line_chart` monta o gráfico pelo
+  altair, que valida o esquema inteiro a cada chamada: 0,72 s dos 0,8 s de cada atualização
+  (cProfile, 120 ciclos no histórico), quase o intervalo de 1 s, e as execuções se
+  encavalavam. O `grafico_linha` escreve a mesma estrutura (linha, ponto mais próximo com
+  dica e zoom), e a atualização caiu para 0,06 s.
 
 ### 8.7. Alternativas avaliadas e não adotadas
 
@@ -586,3 +596,6 @@ desligar na própria tela). Em cada atualização:
 - **Recarregar a página inteira com `time.sleep` + `st.rerun()` no fim do script**: redesenharia
   a página toda a cada segundo e faria o `AppTest` reexecutar o script sem parar. O
   `st.fragment(run_every=...)` atualiza só o painel.
+- **Trocar a sessão do seletor por `st.session_state`** quando a sessão da planta muda: passou
+  no `AppTest`, mas no navegador cada atualização automática reenviava o valor antigo do
+  seletor, e a tela alternava entre as duas sessões.

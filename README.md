@@ -16,7 +16,7 @@
 Situação: etapas 00 e 01 integradas na `main`. Etapa 02 implementada na branch
 `projeto/02-controle`, aguardando a revisão da PR. Etapa 03 (supervisório) implementada na
 branch `projeto/03-supervisor`, criada a partir da 02: `make test ETAPA=03` passa com os
-19 testes do professor, 12 executáveis autorais C++ e 48 casos autorais Python.
+19 testes do professor, 12 executáveis autorais C++ e 49 casos autorais Python.
 
 ## Como rodar o supervisório (etapa 03)
 
@@ -35,8 +35,15 @@ A tela lê só `dados/telemetria.json` e guarda o histórico em `dados/historico
 (escrito só por ela). A telemetria com mais de **3 s** é marcada como `AQUISICAO_OBSOLETA`;
 ausente ou inválida, como `AQUISICAO_INDISPONIVEL`. Quando a planta ou o controlador voltam,
 a próxima telemetria válida limpa o aviso sozinha, sem reiniciar a tela. O histórico só
-registra o que a tela leu enquanto estava aberta. Detalhes em
-[docs/ARQUITETURA.md](docs/ARQUITETURA.md), seção 8.
+registra o que a tela leu enquanto estava aberta. Quando a planta reinicia, o seletor de
+sessão do histórico passa sozinho para a sessão nova; uma sessão escolhida à mão continua
+selecionada até a próxima troca. Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md), seção 8.
+
+No WSL, o `python3 -m venv` precisa do pacote do sistema (`sudo apt install -y python3.14-venv`
+para o Python 3.14). Com o repositório em `/mnt/c`, crie o ambiente no disco do Linux, por
+exemplo `python3 -m venv $HOME/poo-venv`, e passe `PYTHON=$HOME/poo-venv/bin/python` ao `make`:
+com o `.venv` em `/mnt/c`, importar o Streamlit levou 33 s (1,7 s no disco do Linux) e a
+primeira abertura da tela, cerca de 85 s.
 
 ## Matriz de testes autorais
 
@@ -168,10 +175,11 @@ Os testes C++ ficam em `tests/cpp/autorais_<arquivo>.cpp`; a coluna "Teste" indi
 | `app.py` (tela) | 9 (sem duplicar) | 4 execuções e uma tela reiniciada no mesmo ciclo | 1 linha no banco e na tabela | `tela.py::test_atualizar_a_tela_nao_duplica_registros` | F | — |
 | `app.py` (tela) | 8, 9 | ciclos 1 a 3 | histórico com os 3; gráfico de nível e de temperatura; botão "Exportar CSV desta consulta" | `tela.py::test_historico_graficos_e_exportacao` | C | o conteúdo do CSV baixado pela tela não é lido no teste (o `AppTest` só expõe o link); o conteúdo é testado em `exportar_csv` com a mesma consulta |
 | `app.py` (tela) | 6 (reinício), 9 | sessões "antiga" (3 ciclos) e "nova" (2) | "nova" selecionada; trocar para "antiga" mostra 3; últimos 2 mostra [2, 3] | `tela.py::test_consulta_por_sessao_e_quantidade` | C | — |
+| `app.py` (tela) | 6 (reinício), 8, 9 | a mesma tela aberta enquanto a planta reinicia com "segunda" e depois "terceira"; no meio, o operador escolhe "primeira" | o seletor passa sozinho para "segunda" e para "terceira"; a escolha de "primeira" continua depois de um ciclo novo da mesma sessão | `tela.py::test_historico_segue_a_sessao_nova_da_planta` | C | — |
 | `app.py` (tela) | 6, 9 | `historico.sqlite3` corrompido | erro "Histórico indisponível" sem exceção; leituras continuam | `tela.py::test_historico_corrompido_nao_derruba_a_tela` | X | — |
 | `app.py` (tela) | 6, 9 | banco que abre, mas com a tabela `aquisicoes` de outro esquema | erros "Falha ao registrar no histórico" e "Falha ao consultar o histórico" sem exceção; leituras continuam | `tela.py::test_historico_de_outro_esquema_mostra_erros_sem_cair` | X | — |
 | planta → controlador C++ → telemetria → tela | 1, 5, 8, 9 | planta seed 7 + `controlador --uma-vez` em dois ciclos | comando 1 aguardando; planta aceita o 1; tela mostra os valores da planta, a atuação aplicada e o comando 2 aguardando; histórico (1, 0, 1) e (2, 1, 2) | `fluxo_completo.py::test_planta_ate_a_tela` | C | só roda por `make test`, que informa o executável do controlador |
-| `app.py` atualização automática | 8 | `st.fragment(run_every=1)` com a planta rodando | a tela acompanha os ciclos sozinha | verificação manual no navegador (pendente) | — | o `AppTest` executa o script uma vez por `run()` e não espera o temporizador do fragmento |
+| `app.py` atualização automática | 6, 8, 9 | `make supervisor`, controlador contínuo e planta real: 15 ciclos, 10 s parada e sessão nova; página no Edge sem janela, lida a cada 1 s pelo protocolo de depuração | ciclo e histórico acompanham a planta sem recarregar a página; `AQUISICAO_OBSOLETA` depois de 3 s parada; histórico na sessão nova; escolha manual mantida | conferência no navegador em 07/12/2026, resultados em [docs/PROCESSO.md](docs/PROCESSO.md#7-estado-atual-07122026) | C | fora do `make test`: o roteiro depende do Edge e do WSL desta máquina, e o `AppTest` executa o script uma vez por `run()`, sem esperar o temporizador do fragmento |
 
 Os números de requisito se referem à seção 4 do enunciado: 1 processos e CLI; 2 grandezas e
 atuadores; 3 interface de política e duas estratégias; 4 padrões (Strategy, Command,
