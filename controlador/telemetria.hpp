@@ -1,5 +1,8 @@
 #pragma once
 
+#include <vector>
+
+#include "alarme.hpp"
 #include "aquisicao.hpp"
 #include "vendor/nlohmann/json.hpp"
 
@@ -10,9 +13,9 @@
 // e acrescenta "alarmes". Em "atuadores" vai a atuação OBSERVADA na planta,
 // nunca a atuação que o controlador vai solicitar.
 //
-// Nesta etapa a lista de alarmes é sempre vazia; as regras de alarme
-// (RegraLimite / AvaliadorAlarmes) entram na etapa 02.
+// Cada alarme vira {"codigo", "mensagem", "severidade"}, na ordem recebida.
+// Quem calcula os alarmes é o AvaliadorAlarmes; sem alarmes, a lista sai vazia.
 class Telemetria {
 public:
-    static nlohmann::json montar(const Aquisicao& aquisicao);
+    static nlohmann::json montar(const Aquisicao& aquisicao, const std::vector<Alarme>& alarmes = {});
 };

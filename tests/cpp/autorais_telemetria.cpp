@@ -3,6 +3,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "leitor_aquisicao.hpp"
 #include "telemetria.hpp"
@@ -51,12 +52,25 @@ void testaAtuadoresSaoOsObservados() {
               "telemetria deve publicar a atuacao observada");
 }
 
-// Fronteira: nesta etapa não há regra de alarme, então a lista existe e está vazia.
+// Fronteira: sem alarmes ativos, a lista existe e está vazia.
 void testaAlarmesExistemVazios() {
     const json saida = Telemetria::montar(LeitorAquisicao::converter(documentoValido()));
     verificar(saida.at("alarmes").is_array() && saida.at("alarmes").empty(),
               "alarmes deve ser uma lista vazia");
     verificar(saida.size() == 10, "telemetria deve ter os 9 campos de origem mais alarmes");
+}
+
+// Caso comum: cada alarme vira um objeto com codigo, mensagem e severidade, na ordem recebida.
+void testaAlarmesSaoPublicados() {
+    const std::vector<Alarme> alarmes = {Alarme("NIVEL_BAIXO", "Nivel baixo", "critico"),
+                                         Alarme("TEMP_ALTA", "Temperatura alta", "aviso")};
+    const json saida = Telemetria::montar(LeitorAquisicao::converter(documentoValido()), alarmes);
+    const json esperado = json::array(
+        {{{"codigo", "NIVEL_BAIXO"}, {"mensagem", "Nivel baixo"}, {"severidade", "critico"}},
+         {{"codigo", "TEMP_ALTA"}, {"mensagem", "Temperatura alta"}, {"severidade", "aviso"}}});
+    verificar(saida.at("alarmes") == esperado, "alarmes devem ser publicados com os tres campos, em ordem");
+    verificar(saida.at("atuadores") == json{{"bomba", 75.0}, {"aquecedor", 20.0}},
+              "alarmes nao alteram a atuacao observada");
 }
 
 // Fronteira: null em erro_comando e motivo_seguro continua null (não vira texto vazio).
@@ -76,8 +90,9 @@ int main() {
         testaPreservaCamposDeOrigem();
         testaAtuadoresSaoOsObservados();
         testaAlarmesExistemVazios();
+        testaAlarmesSaoPublicados();
         testaNulosContinuamNulos();
-        std::cout << "OK: Telemetria - preserva a origem, atuadores observados, alarmes vazios e nulos\n";
+        std::cout << "OK: Telemetria - preserva a origem, atuadores observados, alarmes vazios, alarmes publicados e nulos\n";
         return 0;
     } catch (const std::exception& erro) {
         std::cerr << "FALHOU: Telemetria - " << erro.what() << '\n';

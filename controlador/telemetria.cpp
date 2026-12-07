@@ -10,7 +10,13 @@ json textoOuNulo(const std::optional<std::string>& valor) {
 
 }  // namespace
 
-json Telemetria::montar(const Aquisicao& aquisicao) {
+json Telemetria::montar(const Aquisicao& aquisicao, const std::vector<Alarme>& alarmes) {
+    json listaAlarmes = json::array();
+    for (const Alarme& alarme : alarmes) {
+        listaAlarmes.push_back(
+            {{"codigo", alarme.codigo()}, {"mensagem", alarme.mensagem()}, {"severidade", alarme.severidade()}});
+    }
+
     json leituras = json::array();
     for (const Medicao& m : aquisicao.medicoes()) {
         leituras.push_back({{"tag", m.tag()},
@@ -31,5 +37,5 @@ json Telemetria::montar(const Aquisicao& aquisicao) {
             {"ultimo_comando", aquisicao.ultimoComando()},
             {"erro_comando", textoOuNulo(aquisicao.erroComando())},
             {"motivo_seguro", textoOuNulo(aquisicao.motivoSeguro())},
-            {"alarmes", json::array()}};
+            {"alarmes", listaAlarmes}};
 }
