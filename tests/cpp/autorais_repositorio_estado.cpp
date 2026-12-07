@@ -48,7 +48,7 @@ void testaSalvarECarregar() {
     EstadoControlador estado;
     estado.sessao = "s1";
     estado.ciclo = 12;
-    estado.comando = ComandoAtuacao("s1", 7, Atuacao(100.0, 53.25), SituacaoComando::Confirmado);
+    estado.comando = ComandoAtuacao("s1", 7, 11, Atuacao(100.0, 53.25), SituacaoComando::Confirmado);
     estado.politica = "liga-desliga";
     estado.memoriaPolitica = Atuacao(100.0, 0.0);
     RepositorioEstado(pasta.arquivo()).salvar(estado);
@@ -58,7 +58,7 @@ void testaSalvarECarregar() {
     verificar(!outro.aviso().has_value(), "estado valido nao deve gerar aviso");
     verificar(lido.sessao == std::optional<std::string>("s1") && lido.ciclo == std::optional<long long>(12),
               "sessao e ciclo devem voltar iguais");
-    verificar(lido.comando && lido.comando->sessao() == "s1" && lido.comando->id() == 7 &&
+    verificar(lido.comando && lido.comando->sessao() == "s1" && lido.comando->id() == 7 && lido.comando->cicloEmissao() == 11 &&
                   lido.comando->atuacao().aquecedor() == 53.25 && lido.comando->confirmado(),
               "comando deve voltar igual");
     verificar(lido.politica == std::optional<std::string>("liga-desliga") && lido.memoriaPolitica &&
@@ -86,7 +86,7 @@ void testaEstadoInicial() {
 // Falha: qualquer arquivo inválido volta ao estado inicial com aviso, sem lançar exceção.
 void testaArquivoInvalidoVoltaAoInicial() {
     const std::string valido_comando =
-        R"({"sessao":"s1","id":7,"atuadores":{"bomba":1.0,"aquecedor":2.0},"situacao":"pendente"})";
+        R"({"sessao":"s1","id":7,"ciclo_emissao":3,"atuadores":{"bomba":1.0,"aquecedor":2.0},"situacao":"pendente"})";
     const std::string casos[] = {
         "",
         "{",
@@ -100,10 +100,12 @@ void testaArquivoInvalidoVoltaAoInicial() {
         R"({"versao":1,"sessao":"s1","ciclo":0,"comando":null,"politica":null})",
         R"({"versao":1,"sessao":"s1","ciclo":null,"comando":null,"politica":null})",
         R"({"versao":1,"sessao":"","ciclo":3,"comando":null,"politica":null})",
-        R"({"versao":1,"sessao":"s1","ciclo":3,"comando":{"sessao":"s1","id":0,"atuadores":{"bomba":1.0,"aquecedor":2.0},"situacao":"pendente"},"politica":null})",
-        R"({"versao":1,"sessao":"s1","ciclo":3,"comando":{"sessao":"s1","id":7,"atuadores":{"bomba":150.0,"aquecedor":2.0},"situacao":"pendente"},"politica":null})",
-        R"({"versao":1,"sessao":"s1","ciclo":3,"comando":{"sessao":"s1","id":7,"atuadores":{"bomba":1.0,"aquecedor":2.0},"situacao":"aceito"},"politica":null})",
-        R"({"versao":1,"sessao":"s1","ciclo":3,"comando":{"sessao":"s1","id":7,"atuadores":{"bomba":true,"aquecedor":2.0},"situacao":"pendente"},"politica":null})",
+        R"({"versao":1,"sessao":"s1","ciclo":3,"comando":{"sessao":"s1","id":0,"ciclo_emissao":3,"atuadores":{"bomba":1.0,"aquecedor":2.0},"situacao":"pendente"},"politica":null})",
+        R"({"versao":1,"sessao":"s1","ciclo":3,"comando":{"sessao":"s1","id":7,"ciclo_emissao":3,"atuadores":{"bomba":150.0,"aquecedor":2.0},"situacao":"pendente"},"politica":null})",
+        R"({"versao":1,"sessao":"s1","ciclo":3,"comando":{"sessao":"s1","id":7,"ciclo_emissao":3,"atuadores":{"bomba":1.0,"aquecedor":2.0},"situacao":"aceito"},"politica":null})",
+        R"({"versao":1,"sessao":"s1","ciclo":3,"comando":{"sessao":"s1","id":7,"ciclo_emissao":3,"atuadores":{"bomba":true,"aquecedor":2.0},"situacao":"pendente"},"politica":null})",
+        R"({"versao":1,"sessao":"s1","ciclo":3,"comando":{"sessao":"s1","id":7,"atuadores":{"bomba":1.0,"aquecedor":2.0},"situacao":"pendente"},"politica":null})",
+        R"({"versao":1,"sessao":"s1","ciclo":3,"comando":{"sessao":"s1","id":7,"ciclo_emissao":0,"atuadores":{"bomba":1.0,"aquecedor":2.0},"situacao":"pendente"},"politica":null})",
         R"({"versao":1,"sessao":"s1","ciclo":3,"comando":)" + valido_comando + R"(,"politica":{"nome":"liga-desliga"}})",
         R"({"versao":1,"sessao":"s1","ciclo":3,"comando":)" + valido_comando + R"(,"politica":{"nome":7,"memoria":null}})",
     };

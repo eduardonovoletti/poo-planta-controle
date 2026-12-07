@@ -14,8 +14,9 @@ using nlohmann::json;
 //   "versao": 1,
 //   "sessao": "abc" | null,
 //   "ciclo": 12 | null,
-//   "comando": {"sessao": "abc", "id": 7, "atuadores": {"bomba": 100.0, "aquecedor": 0.0},
-//               "situacao": "pendente" | "confirmado"} | null,
+//   "comando": {"sessao": "abc", "id": 7, "ciclo_emissao": 12,
+//               "atuadores": {"bomba": 100.0, "aquecedor": 0.0},
+//               "situacao": "pendente" | "confirmado" | "expirado"} | null,
 //   "politica": {"nome": "liga-desliga", "memoria": {"bomba": 100.0, "aquecedor": 0.0} | null} | null
 // }
 namespace {
@@ -94,9 +95,10 @@ EstadoControlador converter(const json& documento) {
 
     const json& comando = documento.at("comando");
     if (!comando.is_null()) {
-        exigirCampos(comando, {"sessao", "id", "atuadores", "situacao"}, "comando");
+        exigirCampos(comando, {"sessao", "id", "ciclo_emissao", "atuadores", "situacao"}, "comando");
         estado.comando = ComandoAtuacao(texto(comando.at("sessao"), "comando.sessao"),
                                         inteiro(comando.at("id"), "comando.id"),
+                                        inteiro(comando.at("ciclo_emissao"), "comando.ciclo_emissao"),
                                         lerAtuacao(comando.at("atuadores"), "comando.atuadores"),
                                         ComandoAtuacao::situacaoDoTexto(texto(comando.at("situacao"), "comando.situacao")));
     }
@@ -139,6 +141,7 @@ void RepositorioEstado::salvar(const EstadoControlador& estado) const {
     if (estado.comando) {
         comando = {{"sessao", estado.comando->sessao()},
                    {"id", estado.comando->id()},
+                   {"ciclo_emissao", estado.comando->cicloEmissao()},
                    {"atuadores", atuacaoParaJson(estado.comando->atuacao())},
                    {"situacao", ComandoAtuacao::textoSituacao(estado.comando->situacao())}};
     }
