@@ -275,7 +275,10 @@ Implementação, por Fabio:
 | `04c8f7c` | **Command**: `ComandoAtuacao`, `GerenciadorComandos` | próximo id = `max(id salvo, ultimo_comando) + 1`; um comando por aquisição |
 | `4f8f9ca` | **Repository**: `RepositorioEstado` em `controlador_estado.json` | arquivo inválido volta ao estado inicial com aviso, sem derrubar o controlador |
 | `066935b` | tudo ligado no `Controlador`; opção `--politica` | estado relido a cada ciclo e salvo só no fim |
-| (seguintes) | `ETAPA_ATUAL` = `02`, ARQUITETURA e UML, matriz, AI_LOG | — |
+| `ab8a341`, `c927928`, `7c686fe` | `ETAPA_ATUAL` = `02`, ARQUITETURA e UML, matriz, AI_LOG | — |
+| `ba47696` | **expiração de comando**: prazo de 5 ciclos pendente e aviso `comando_expirado` da planta | revisão contra o enunciado (seção 8 pede testes de expiração) |
+| `8d45eb5` | `comando_solicitado` na telemetria, para o supervisório mostrar a confirmação | extensão do contrato em campo separado de `atuadores` (requisitos 5 e 8) |
+| (seguintes) | matriz com os números de requisito do enunciado, documentos e AI_LOG | — |
 
 ---
 
@@ -293,8 +296,10 @@ Implementação, por Fabio:
 - Abrir a PR da etapa 02 e pedir a revisão do Eduardo.
 - Revisão cruzada das PRs #1 (etapa 00) e #2 (etapa 01) pelo segundo integrante.
 - Preencher no README os nomes e os usuários GitHub da dupla.
-- Conferir no enunciado os números de requisito das linhas da etapa 02 na matriz.
-- Rodar `make cobertura ETAPA=02` (exige o `.venv` com `requirements-dev.txt`).
+- Rodar `make cobertura ETAPA=02` com o `.venv` (no WSL, exige antes
+  `sudo apt install -y python3.14-venv`).
+- Etapa 03: o supervisório deve aceitar telemetria sem `comando_solicitado`, porque o teste
+  fornecido monta a telemetria sem esse campo.
 
 ---
 

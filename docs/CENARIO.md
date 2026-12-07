@@ -127,7 +127,8 @@ Os três alarmes de medição acima já atendem ao mínimo exigido.
 |---|---|---|
 | aguardando aquisição | ainda não existe `planta.json` válido, ou ele está inválido | não grava telemetria nem comando; informa o erro na saída de erro e retorna 1 (`--uma-vez`) ou tenta de novo (modo contínuo) |
 | operando | aquisição nova e válida | aplica a política e emite um comando por ciclo |
-| aguardando confirmação | comando emitido, mas `ultimo_comando` ainda é menor que o id | acompanha o id pendente |
+| aguardando confirmação | comando emitido, mas `ultimo_comando` ainda é menor que o id | acompanha o id pendente; a telemetria mostra `comando_solicitado` com situação `pendente` |
+| comando expirado | a planta informa `comando_expirado` para o último id aceito, ou o comando ficou pendente por 5 ciclos | marca o comando como `expirado` (visível na telemetria) e, com dado novo, emite o próximo id |
 | aquisição repetida | mesmo par sessão/ciclo já processado | não emite comando novo |
 | aquisição obsoleta | ciclo inédito com `timestamp` mais velho que 3 s | publica a telemetria, não emite comando e avisa na saída de erro (seção 6.2) |
 | nova sessão | `sessao` diferente da anterior | descarta o ciclo e os ids antigos e recomeça o acompanhamento |

@@ -52,8 +52,9 @@ Os testes ficam em `tests/cpp/autorais_<arquivo>.cpp`; a coluna "Teste" indica
 | `ArquivoJson::ler` | 6 | arquivo ausente; JSON cortado | `ErroArquivoJson` | `arquivo_json::testaLeituraInvalida` | X | — |
 | `Telemetria::montar` | 5 | aquisição válida | 9 campos iguais à origem | `telemetria::testaPreservaCamposDeOrigem` | C | — |
 | `Telemetria::montar` | 5 | atuadores 75/20 na aquisição | telemetria publica 75/20 (observado) | `telemetria::testaAtuadoresSaoOsObservados` | C | — |
-| `Telemetria::montar` | 5, 7 | sem alarmes ativos | `alarmes == []`; 10 campos | `telemetria::testaAlarmesExistemVazios` | F | — |
+| `Telemetria::montar` | 5, 7 | sem alarmes ativos e sem comando | `alarmes == []`; `comando_solicitado` null; 11 campos | `telemetria::testaAlarmesExistemVazios` | F | — |
 | `Telemetria::montar` | 5, 7 | `NIVEL_BAIXO` e `TEMP_ALTA` | lista com `codigo`, `mensagem`, `severidade`, na ordem; atuadores observados intactos | `telemetria::testaAlarmesSaoPublicados` | C | — |
+| `Telemetria::montar` | 5, 8 | comando 5 pendente, aquisição com atuadores 75/20 e `ultimo_comando` 4 | `comando_solicitado` com id, ciclo, atuadores 100/0 e situação; `atuadores` e `ultimo_comando` continuam os da planta | `telemetria::testaComandoSolicitadoSeparadoDoObservado` | C | — |
 | `Telemetria::montar` | 5 | `null` em erro/motivo | continuam `null` | `telemetria::testaNulosContinuamNulos` | F | — |
 | `Controlador::processarCiclo` | 1, 5 | aquisição válida | `Processado`; telemetria publicada | `controlador::testaAquisicaoValidaPublicaTelemetria` | C | — |
 | `Controlador::processarCiclo` | 6 (repetição, reinício) | mesmo ciclo; ciclo novo; sessão nova com o mesmo ciclo | `Repetido` sem regravar; os outros `Processado` | `controlador::testaRepeticaoECicloNovo` | C/F | — |
@@ -64,44 +65,50 @@ Os testes ficam em `tests/cpp/autorais_<arquivo>.cpp`; a coluna "Teste" indica
 | `OpcoesCli::interpretar` | 1 | intervalo 50, 60000, 49, 60001 | os dois primeiros aceitos | `opcoes_cli::testaLimitesDoIntervalo` | F | — |
 | `OpcoesCli::interpretar` | 1 | sem argumentos, sem `--dados`, opção desconhecida, intervalo inválido | `ErroArgumentos` | `opcoes_cli::testaArgumentosInvalidos` | X | — |
 | `OpcoesCli::interpretar` | 1 | só `--ajuda` | aceito sem `--dados` | `opcoes_cli::testaAjudaDispensaDados` | F | o texto de ajuda em si não é verificado |
-| `OpcoesCli::interpretar` | 1, política | sem `--politica`; `proporcional`; `liga-desliga` em outra posição; sem nome; `pid`; `Proporcional` | padrão `liga-desliga`; os dois nomes aceitos; os três últimos `ErroArgumentos` | `opcoes_cli::testaPolitica` | C/X | — |
+| `OpcoesCli::interpretar` | 1, 3 | sem `--politica`; `proporcional`; `liga-desliga` em outra posição; sem nome; `pid`; `Proporcional` | padrão `liga-desliga`; os dois nomes aceitos; os três últimos `ErroArgumentos` | `opcoes_cli::testaPolitica` | C/X | — |
 | `main.cpp` | 1, 6 | modo contínuo, `--ajuda`, `--politica`, retornos 0/1/2, aviso de obsoleta | conforme `ARQUITETURA.md` | testes de contrato do professor (`--uma-vez`) e verificação manual com a planta real | C/X | o Makefile não liga `main.o` aos testes autorais |
 | `Alarme`, `RegraLimite`, `AvaliadorAlarmes::doCenario` | 7 | nível 60 e 40 °C; nível 15 e 52 °C; nível 95 | nenhum; `NIVEL_BAIXO` + `TEMP_ALTA` em ordem, com severidade; só `NIVEL_ALTO` | `alarmes::testaAlarmesDoCenario` | C | — |
 | `RegraLimite::violada` | 7 | 19,9 / 20,0 / 20,1; 89,9 / 90,0 / 90,1; 49,9 / 50,0 / 50,1 | limite inclusivo: o valor no limite ativa | `alarmes::testaLimitesInclusivos` | F | — |
 | `RegraLimite::avaliar` | 7 | regra ≤ 30 °C criada no teste | gera o alarme com os dados da regra | `alarmes::testaRegraParametrizada` | C | — |
 | `RegraLimite`, `Alarme`, `AvaliadorAlarmes` construtores | 7 | grandeza `pressao`; limite NaN; severidade `grave`/`Critico`; código ou mensagem vazios; código repetido | `invalid_argument` | `alarmes::testaDadosInvalidosSaoRecusados` | X | — |
-| `PoliticaLigaDesliga::decidir` | política (Strategy) | 50/25 → 58/40 → 66/43 → 58/40 | 100/100; mantém; 0/0; mantém | `politicas::testaLigaDesligaComHisterese` | C | — |
-| `PoliticaLigaDesliga::decidirAtuador` | política (Strategy) | 54,9 / 55,0 / 65,0 / 65,1 | bordas pertencem à faixa e mantêm a decisão | `politicas::testaBordasDaFaixa` | F | — |
-| `PoliticaLigaDesliga::restaurar`/`memoria` | política, persistência | memória 100/0; memória nula | mantém 100/0 na faixa; sem memória parte de 0/0 | `politicas::testaMemoriaDoLigaDesliga` | C | — |
-| `PoliticaProporcional::decidir` | política (Strategy) | nível 58, 62 e 60; temperatura 40 | 53,3; 13,3; base 33,3; base 53,3 | `politicas::testaProporcionalExemplosDoCenario` | C | — |
-| `PoliticaProporcional::calcular` | política (Strategy) | 50/25 e 70/50 | limitado a 100 e a 0 | `politicas::testaProporcionalLimitado` | F | — |
-| `PoliticaControle::criar` + as duas políticas | política (Strategy) | nível 58 % com a bomba ligada, nas duas políticas | liga-desliga 100 %; proporcional 53,3 % (duas vezes, sem memória) | `politicas::testaEstrategiasDiferentesMesmaLeitura` | C | — |
-| construtores das políticas, `criar` | política, 6 | faixa invertida, vazia, > 100, NaN; kp negativo; base 101; alvo NaN; `pid`; nome vazio | `invalid_argument` | `politicas::testaParametrosInvalidos` | X | — |
-| `ComandoAtuacao::paraContrato` | comando (Command), 5 | sessão `s1`, id 7, 75/20 | documento exato do contrato; id inteiro; pendente | `comandos::testaDocumentoDoContrato` | C | — |
-| `ComandoAtuacao::confirmarCom` | comando (Command) | `ultimo_comando` 6, 7, 0 depois; 9 | 6 não confirma; 7 confirma; não volta a pendente; 9 confirma | `comandos::testaConfirmacao` | F | — |
-| `ComandoAtuacao` construtor, `situacaoDoTexto` | comando, 6 | id 0 e −3; sessão vazia; `PENDENTE` | `invalid_argument` | `comandos::testaComandoInvalido` | X | — |
-| `GerenciadorComandos::observar`/`emitir` | comando (Command) | três aquisições com `ultimo_comando` 0, 1, 1 | ids 1, 2, 3; confirma o 1; o 2 fica pendente | `comandos::testaSequenciaDeComandos` | C | — |
-| `GerenciadorComandos::emitir` | comando, 6 | emitir sem observar; segundo comando na mesma aquisição | `logic_error`; último comando intacto | `comandos::testaUmComandoPorAquisicao` | X | — |
-| `GerenciadorComandos::observar` | comando, 6 (reinício) | comando salvo da sessão `antiga`, aquisição da sessão `nova` | descarta e recomeça no id 1 | `comandos::testaSessaoNovaRecomeca` | F | — |
-| `GerenciadorComandos::emitir` | comando, 6 (reinício) | salvo 7 e aceito 3; salvo 2 e aceito 9; sem estado e aceito 4 | 8; 10; 5 | `comandos::testaReconciliacaoDoId` | F | — |
-| `RepositorioEstado::salvar`/`carregar` | persistência (Repository) | estado completo salvo e lido por outra instância | todos os campos iguais; sem aviso | `repositorio_estado::testaSalvarECarregar` | C | — |
-| `RepositorioEstado::carregar` | persistência | arquivo ausente; estado inicial salvo; só política sem memória | estado inicial sem aviso; memória nula | `repositorio_estado::testaEstadoInicial` | F | — |
-| `RepositorioEstado::carregar` | persistência, 6 | 18 arquivos inválidos (vazio, `{`, `null`, campo faltando/extra, tipos errados, id 0, bomba 150, situação desconhecida...) | estado inicial com aviso, sem exceção; salvar volta a funcionar | `repositorio_estado::testaArquivoInvalidoVoltaAoInicial` | X | — |
-| `RepositorioEstado::salvar` | persistência, 6 | destino é uma pasta | `ErroArquivoJson` | `repositorio_estado::testaSalvarEmDestinoImpossivel` | X | — |
-| `Controlador::processarCiclo` | comando, 5 | nível 50 e 25 °C | `comando_planta.json` exato (id 1, 100/100); estado gravado | `controlador::testaCicloEmiteComando` | C | — |
-| `Controlador::processarCiclo` | comando, 6 (repetição) | segunda instância (outra execução `--uma-vez`) no mesmo ciclo | `Repetido`; comando idêntico | `controlador::testaOutraExecucaoNaoRenovaComando` | C | — |
-| `Controlador::processarCiclo` | comando | `ultimo_comando` 0, 1 e 9 em três execuções | ids 1, 2 (pendente) e 10 | `controlador::testaConfirmacaoEProximoId` | C/F | — |
-| `Controlador::obsoleta` e `processarCiclo` | obsolescência (CENARIO 6.2) | idade 3 s; 3,001 s; timestamp no futuro | 3 s emite; 3,001 s é `Obsoleta`: telemetria sim, comando não, ciclo registrado | `controlador::testaObsolescencia` | F | — |
-| `Controlador::processarCiclo` | comando, 6 (reinício) | sessão `s1` com ids 1 e 2, depois sessão `s2` | comando da `s2` com id 1 | `controlador::testaSessaoNovaRecomecaIds` | F | — |
-| `Controlador::processarCiclo` | política, persistência | liga-desliga em 50 → 58; proporcional em 58; liga-desliga em 58 | 100 (lembra); 53,3; 0 (memória de outra política não vale) | `controlador::testaMemoriaDaPoliticaEntreExecucoes` | C | a checagem do nome da política não é distinguível com as políticas atuais (só o liga-desliga tem memória); defeito de propósito nela não é detectado |
+| `PoliticaLigaDesliga::decidir` | 3, 4 | 50/25 → 58/40 → 66/43 → 58/40 | 100/100; mantém; 0/0; mantém | `politicas::testaLigaDesligaComHisterese` | C | — |
+| `PoliticaLigaDesliga::decidirAtuador` | 3, 4 | 54,9 / 55,0 / 65,0 / 65,1 | bordas pertencem à faixa e mantêm a decisão | `politicas::testaBordasDaFaixa` | F | — |
+| `PoliticaLigaDesliga::restaurar`/`memoria` | 3, 4 | memória 100/0; memória nula | mantém 100/0 na faixa; sem memória parte de 0/0 | `politicas::testaMemoriaDoLigaDesliga` | C | — |
+| `PoliticaProporcional::decidir` | 3, 4 | nível 58, 62 e 60; temperatura 40 | 53,3; 13,3; base 33,3; base 53,3 | `politicas::testaProporcionalExemplosDoCenario` | C | — |
+| `PoliticaProporcional::calcular` | 3, 4 | 50/25 e 70/50 | limitado a 100 e a 0 | `politicas::testaProporcionalLimitado` | F | — |
+| `PoliticaControle::criar` + as duas políticas | 3, 4 | nível 58 % com a bomba ligada, nas duas políticas | liga-desliga 100 %; proporcional 53,3 % (duas vezes, sem memória) | `politicas::testaEstrategiasDiferentesMesmaLeitura` | C | — |
+| construtores das políticas, `criar` | 3, 6 | faixa invertida, vazia, > 100, NaN; kp negativo; base 101; alvo NaN; `pid`; nome vazio | `invalid_argument` | `politicas::testaParametrosInvalidos` | X | — |
+| `ComandoAtuacao::paraContrato` | 4, 5 | sessão `s1`, id 7, ciclo 12, 75/20 | documento exato do contrato; id inteiro; pendente; ciclo de emissão preservado | `comandos::testaDocumentoDoContrato` | C | — |
+| `ComandoAtuacao::acompanhar` (confirmação) | 4, 5 | `ultimo_comando` 6, 7, 0 depois; 9 | 6 não confirma; 7 confirma; não volta a pendente; 9 confirma | `comandos::testaConfirmacao` | F | — |
+| `ComandoAtuacao::acompanhar` (expiração pela planta) | 5, 6 | confirmado e `comando_expirado` com `ultimo_comando` 7; depois 8; outro com `ultimo_comando` 8 | expira; expirado é final; não expira se a planta já aceitou um id posterior | `comandos::testaExpiracaoInformadaPelaPlanta` | C/F | — |
+| `ComandoAtuacao::acompanhar` (prazo) | 5, 6 | pendente emitido no ciclo 10, observado nos ciclos 14, 15 e 16 | 4 ciclos: pendente; 5 ciclos: expirado; aceite tardio não desfaz | `comandos::testaPendenteExpiraNoPrazo` | F | — |
+| `ComandoAtuacao` construtor, `situacaoDoTexto` | 4, 6 | id 0 e −3; sessão vazia; ciclo de emissão 0; `PENDENTE`; ida e volta das três situações | `invalid_argument`; textos consistentes | `comandos::testaComandoInvalido` | X | — |
+| `GerenciadorComandos::observar`/`emitir` | 4, 5 | três aquisições com `ultimo_comando` 0, 1, 1 | ids 1, 2, 3; confirma o 1; o 2 fica pendente | `comandos::testaSequenciaDeComandos` | C | — |
+| `GerenciadorComandos::observar` | 5, 6 | comando 4 confirmado; aquisição com `comando_expirado` | comando 4 expirado; próximo id 5 | `comandos::testaGerenciadorObservaExpiracao` | C | — |
+| `GerenciadorComandos::emitir` | 4, 6 | emitir sem observar; segundo comando na mesma aquisição | `logic_error`; último comando intacto | `comandos::testaUmComandoPorAquisicao` | X | — |
+| `GerenciadorComandos::observar` | 4, 6 (reinício) | comando salvo da sessão `antiga`, aquisição da sessão `nova` | descarta e recomeça no id 1 | `comandos::testaSessaoNovaRecomeca` | F | — |
+| `GerenciadorComandos::emitir` | 4, 6 (reinício) | salvo 7 e aceito 3; salvo 2 e aceito 9; sem estado e aceito 4 | 8; 10; 5 | `comandos::testaReconciliacaoDoId` | F | — |
+| `RepositorioEstado::salvar`/`carregar` | 4 | estado completo salvo e lido por outra instância | todos os campos iguais; sem aviso | `repositorio_estado::testaSalvarECarregar` | C | — |
+| `RepositorioEstado::carregar` | 4 | arquivo ausente; estado inicial salvo; só política sem memória | estado inicial sem aviso; memória nula | `repositorio_estado::testaEstadoInicial` | F | — |
+| `RepositorioEstado::carregar` | 4, 6 | 20 arquivos inválidos (vazio, `{`, `null`, campo faltando/extra, tipos errados, id 0, ciclo de emissão ausente ou 0, bomba 150, situação desconhecida...) | estado inicial com aviso, sem exceção; salvar volta a funcionar | `repositorio_estado::testaArquivoInvalidoVoltaAoInicial` | X | — |
+| `RepositorioEstado::salvar` | 4, 6 | destino é uma pasta | `ErroArquivoJson` | `repositorio_estado::testaSalvarEmDestinoImpossivel` | X | — |
+| `Controlador::processarCiclo` | 5 | nível 50 e 25 °C | `comando_planta.json` exato (id 1, 100/100); estado gravado | `controlador::testaCicloEmiteComando` | C | — |
+| `Controlador::processarCiclo` | 5, 6 (repetição) | segunda instância (outra execução `--uma-vez`) no mesmo ciclo | `Repetido`; comando idêntico | `controlador::testaOutraExecucaoNaoRenovaComando` | C | — |
+| `Controlador::processarCiclo` | 5 | `ultimo_comando` 0, 1 e 9 em três execuções | ids 1, 2 (pendente) e 10 | `controlador::testaConfirmacaoEProximoId` | C/F | — |
+| `Controlador::obsoleta` e `processarCiclo` | 6 (dados antigos) | idade 3 s; 3,001 s; timestamp no futuro | 3 s emite; 3,001 s é `Obsoleta`: telemetria sim, comando não, ciclo registrado | `controlador::testaObsolescencia` | F | — |
+| `Controlador::processarCiclo` | 4, 6 (reinício) | sessão `s1` com ids 1 e 2, depois sessão `s2` | comando da `s2` com id 1 | `controlador::testaSessaoNovaRecomecaIds` | F | — |
+| `Controlador::processarCiclo` | 3, 4 | liga-desliga em 50 → 58; proporcional em 58; liga-desliga em 58 | 100 (lembra); 53,3; 0 (memória de outra política não vale) | `controlador::testaMemoriaDaPoliticaEntreExecucoes` | C | a checagem do nome da política não é distinguível com as políticas atuais (só o liga-desliga tem memória); defeito de propósito nela não é detectado |
 | `Controlador::processarCiclo` | 7 | nível 15 e 52 °C | telemetria com `NIVEL_BAIXO` e `TEMP_ALTA` | `controlador::testaAlarmesNaTelemetria` | C | — |
-| `Controlador::processarCiclo` | persistência, 6 | `controlador_estado.json` quebrado, `ultimo_comando` 4 | processa; aviso; id 5; estado regravado | `controlador::testaEstadoInvalidoRecomeca` | X | — |
+| `Controlador::processarCiclo` | 4, 6 | `controlador_estado.json` quebrado, `ultimo_comando` 4 | processa; aviso; id 5; estado regravado | `controlador::testaEstadoInvalidoRecomeca` | X | — |
+| `Controlador::processarCiclo` | 5, 8 | ciclo 1 (`ultimo_comando` 0), ciclo 2 (1), ciclo 3 obsoleto (2) | telemetria: pede 1 pendente; planta confirmou 1 e pede 2; sem comando novo, mostra o 2 confirmado | `controlador::testaTelemetriaMostraComandoEConfirmacao` | C | — |
+| `Controlador::processarCiclo` | 5, 6 | comando 2 aceito; controlador volta com `comando_expirado` (dado velho e depois novo) | comando 2 expirado na telemetria; depois retoma com id 3 | `controlador::testaExpiracaoAposPausaDoControlador` | C/F | — |
 | `Controlador` construtor | 6 | política nula | `invalid_argument` | `controlador::testaPoliticaNulaRecusada` | X | — |
 
-Os números de requisito se referem à seção 4 do enunciado. Nas linhas da etapa 02, os temas
-(política, comando, persistência, obsolescência) estão escritos por extenso: **conferir e
-trocar pelo número correspondente do enunciado**. Os testes foram conferidos provocando
-defeitos de propósito e observando a falha. Os defeitos usados em cada etapa estão no `AI_LOG.md`.
+Os números de requisito se referem à seção 4 do enunciado: 1 processos e CLI; 2 grandezas e
+atuadores; 3 interface de política e duas estratégias; 4 padrões (Strategy, Command,
+Repository); 5 contrato e confirmação; 6 falhas, repetição, reinício e dados antigos;
+7 alarmes; 8 tela (a confirmação que o supervisório vai mostrar). Os testes foram conferidos provocando defeitos de propósito e observando a falha.
+Os defeitos usados em cada etapa estão no `AI_LOG.md`.
 
 ---
 
