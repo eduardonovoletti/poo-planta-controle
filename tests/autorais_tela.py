@@ -53,6 +53,34 @@ class TestTela(unittest.TestCase):
         gravar_telemetria(self.dados, documento_recente(ultimo_comando=2))
         tela = abrir_tela(self.dados)
         self.assertIn("Comando #3 aguardando a planta (último aceito: #2).", textos(tela.info))
+        # O comando novo está pendente, mas a confirmação do anterior já chegou.
+        self.assertIn("Planta confirmou o comando anterior, #2. Cada comando é confirmado no ciclo seguinte.",
+                      textos(tela.success))
+
+    def test_primeiro_comando_sem_anterior_confirmado(self):
+        gravar_telemetria(self.dados, documento_recente(ultimo_comando=0))
+        tela = abrir_tela(self.dados)
+        self.assertIn("Comando #3 aguardando a planta (último aceito: #0).", textos(tela.info))
+        self.assertFalse(any("anterior" in texto for texto in textos(tela.success)))
+
+    def test_hora_local_de_brasilia(self):
+        # O contrato traz UTC; a tela mostra 3 h a menos, inclusive virando o dia.
+        for instante, esperado in (("2026-12-07T12:00:00Z", "09:00:00"), ("2026-12-07T01:30:00Z", "22:30:00")):
+            gravar_telemetria(self.dados, documento(timestamp=instante))
+            tela = abrir_tela(self.dados)
+            self.assertEqual(dict(metricas(tela))["Hora local (Brasília)"], esperado)
+            self.assertTrue(any(instante.replace("Z", "+00:00") in texto for texto in textos(tela.caption)))
+
+    def test_historico_mostra_confirmacao_pelos_ciclos_seguintes(self):
+        for ciclo in (1, 2, 3):
+            comando = {"id": ciclo, "ciclo_emissao": ciclo, "atuadores": {"bomba": 100.0, "aquecedor": 0.0},
+                       "situacao": "pendente"}
+            gravar_telemetria(self.dados, documento_recente(ciclo=ciclo, ultimo_comando=ciclo - 1,
+                                                            comando_solicitado=comando))
+            tela = abrir_tela(self.dados)
+        historico = tabela(tela, "ciclo")
+        self.assertEqual(historico["confirmado"].tolist(), ["sim", "sim", "aguardando"])
+        self.assertNotIn("comando_situacao", historico.columns)
 
     def test_comando_expirado_e_avisado(self):
         expirado = {"id": 3, "ciclo_emissao": 3, "atuadores": {"bomba": 100.0, "aquecedor": 0.0},

@@ -10,7 +10,7 @@ import unittest
 
 from apoio_supervisor import documento
 from supervisor.historico import (
-    COLUNAS, ErroHistorico, RegistroHistorico, RepositorioHistorico, exportar_csv,
+    COLUNAS, ErroHistorico, RegistroHistorico, RepositorioHistorico, confirmacoes, exportar_csv,
 )
 from supervisor.telemetria import LeitorTelemetria
 
@@ -142,6 +142,35 @@ class TestExportarCsv(unittest.TestCase):
         registro = RegistroHistorico.de_telemetria(telemetria(sessao='a,"b"'))
         linhas = list(csv.reader(io.StringIO(exportar_csv([registro]))))
         self.assertEqual(linhas[1][0], 'a,"b"')
+
+
+def registro(sessao, ciclo, ultimo_comando, comando_id):
+    comando = None if comando_id is None else {
+        "id": comando_id, "ciclo_emissao": ciclo, "atuadores": {"bomba": 0, "aquecedor": 0}, "situacao": "pendente"}
+    return RegistroHistorico.de_telemetria(
+        telemetria(sessao, ciclo, ultimo_comando=ultimo_comando, comando_solicitado=comando))
+
+
+class TestConfirmacoes(unittest.TestCase):
+    def test_modo_continuo_confirma_no_ciclo_seguinte(self):
+        # Ciclo n emite o comando n; a planta mostra ultimo_comando = n - 1.
+        registros = [registro("s1", c, c - 1, c) for c in (1, 2, 3)]
+        self.assertEqual(confirmacoes(registros), ["sim", "sim", "aguardando"])
+
+    def test_fronteira_ultimo_comando_igual_ao_id_confirma(self):
+        registros = [registro("s1", 1, 0, 5), registro("s1", 2, 5, None)]
+        self.assertEqual(confirmacoes(registros), ["sim", ""])
+
+    def test_comando_nao_aceito_e_ciclo_sem_comando(self):
+        # O id 5 nunca chegou à planta (ultimo_comando continua 4 nos ciclos seguintes).
+        registros = [registro("s1", 1, 4, 5), registro("s1", 2, 4, None), registro("s1", 3, 4, None)]
+        self.assertEqual(confirmacoes(registros), ["nao", "", ""])
+
+    def test_sessoes_nao_se_misturam(self):
+        # Na sessão nova os ids recomeçam: o ultimo_comando 9 de s1 não confirma nada em s2.
+        registros = [registro("s2", 1, 0, 1), registro("s1", 8, 9, 10)]
+        self.assertEqual(confirmacoes(registros), ["aguardando", "aguardando"])
+        self.assertEqual(confirmacoes([]), [])
 
 
 if __name__ == "__main__":
