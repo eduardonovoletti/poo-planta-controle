@@ -1,6 +1,9 @@
 #include "opcoes_cli.hpp"
 
+#include <algorithm>
 #include <cstddef>
+
+#include "politica_controle.hpp"
 
 namespace {
 
@@ -44,6 +47,16 @@ OpcoesCli OpcoesCli::interpretar(const std::vector<std::string>& argumentos) {
                 throw ErroArgumentos("--intervalo-ms precisa de um valor");
             }
             opcoes.intervaloMs = lerIntervalo(argumentos[++i]);
+        } else if (atual == "--politica") {
+            if (!temProximo) {
+                throw ErroArgumentos("--politica precisa de um nome");
+            }
+            const std::vector<std::string>& validos = PoliticaControle::nomesValidos();
+            if (std::find(validos.begin(), validos.end(), argumentos[i + 1]) == validos.end()) {
+                throw ErroArgumentos("politica desconhecida: '" + argumentos[i + 1] +
+                                     "' (use liga-desliga ou proporcional)");
+            }
+            opcoes.politica = argumentos[++i];
         } else {
             throw ErroArgumentos("opcao desconhecida: '" + atual + "'");
         }
@@ -55,9 +68,11 @@ OpcoesCli OpcoesCli::interpretar(const std::vector<std::string>& argumentos) {
 }
 
 std::string OpcoesCli::textoDeAjuda() {
-    return "Uso: controlador --dados DIRETORIO [--uma-vez] [--intervalo-ms N]\n"
-           "  --dados DIR        pasta com planta.json; telemetria.json e gravada nela\n"
+    return "Uso: controlador --dados DIRETORIO [--uma-vez] [--intervalo-ms N] [--politica NOME]\n"
+           "  --dados DIR        pasta com planta.json; telemetria.json, comando_planta.json e\n"
+           "                     controlador_estado.json sao gravados nela\n"
            "  --uma-vez          processa uma aquisicao e encerra\n"
            "  --intervalo-ms N   pausa entre leituras no modo continuo (50 a 60000, padrao 500)\n"
+           "  --politica NOME    liga-desliga (padrao) ou proporcional\n"
            "Retorno: 0 ok; 1 aquisicao ou arquivo invalido; 2 argumentos invalidos.\n";
 }
