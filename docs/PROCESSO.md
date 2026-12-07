@@ -13,7 +13,7 @@ em cada uma. Ele complementa os outros documentos sem repetir o conteúdo deles:
 | [PASSAGEM_ETAPA_02.md](PASSAGEM_ETAPA_02.md) | o que falta para fechar a etapa 02 |
 | **PROCESSO.md** (este) | **como o trabalho é feito** e em que ponto está |
 
-Situação em 07/12/2026: etapas 00 e 01 integradas na `main`; etapa 02 implementada na branch `projeto/02-controle`, aguardando PR; etapa 03 implementada na branch `projeto/03-supervisor`, criada a partir da 02.
+Situação em 07/12/2026: etapas 00, 01 e 02 integradas na `main` (a 02 pela PR #3); etapa 03 implementada na branch `projeto/03-supervisor`, criada a partir da 02, na PR da etapa 03.
 
 ---
 
@@ -300,7 +300,7 @@ Implementação, por Fabio, na branch `projeto/03-supervisor` (criada a partir d
 | `46ca105` | o apoio dos testes da tela aplica `POO_DADOS` em toda execução | antes, reexecutar a tela lia a pasta `dados/` da raiz, e o teste de não duplicar passava sem olhar a pasta do teste |
 | `22c04e2` | o histórico acompanha a sessão nova quando a planta reinicia | achado na conferência no navegador; a chave do seletor inclui a sessão atual |
 | `e0d7470` | gráficos em Vega-Lite escrito em dicionário no lugar do `st.line_chart` | cada atualização do painel caiu de 0,8 s para 0,06 s, com o intervalo de 1 s |
-| (seguintes) | README, ARQUITETURA, este documento e AI_LOG com a conferência no navegador | — |
+| (seguintes) | README, ARQUITETURA, este documento e AI_LOG com a conferência no navegador e com a situação depois do merge da PR #3 | — |
 
 ---
 
@@ -316,16 +316,16 @@ Implementação, por Fabio, na branch `projeto/03-supervisor` (criada a partir d
 | planta real + controlador contínuo (25 ciclos, as duas políticas) | todos os comandos aceitos (`ultimo_comando` = id, `erro_comando` nulo); proporcional estabiliza em 60 % e 39,8 °C |
 | `ETAPA_ATUAL` na branch `projeto/02-controle` | `02` |
 | `ETAPA_ATUAL` na branch `projeto/03-supervisor` | `03` |
-| `ETAPA_ATUAL` na `main` | `01` (muda com o merge da PR da etapa 02) |
+| `ETAPA_ATUAL` na `main` | `02` (PR #3 integrada em 07/12/2026, commit `9fab478`) |
 
 ### Pendências de processo
 
-- Revisão do Eduardo na PR #3 (etapa 02).
+- Revisão do Eduardo na PR #3 (etapa 02), integrada em 07/12/2026 antes da revisão.
 - Revisão cruzada das PRs #1 (etapa 00) e #2 (etapa 01) pelo segundo integrante.
 - Preencher no README os nomes e os usuários GitHub da dupla.
 - Rodar `make cobertura ETAPA=02` com o `.venv` (o `python3.14-venv` foi instalado no WSL em
   07/12/2026).
-- Integrar a PR da etapa 02 e só então abrir a PR da etapa 03 (`projeto/03-supervisor`).
+- Revisão do Eduardo na PR da etapa 03 (`projeto/03-supervisor`).
 
 ---
 

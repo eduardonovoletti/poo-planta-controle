@@ -13,10 +13,10 @@
 | [docs/PROCESSO.md](docs/PROCESSO.md) | passo a passo do processo: origem do repositório, rotina de cada etapa e linha do tempo |
 | [AI_LOG.md](AI_LOG.md) | registro de uso de IA |
 
-Situação: etapas 00 e 01 integradas na `main`. Etapa 02 implementada na branch
-`projeto/02-controle`, aguardando a revisão da PR. Etapa 03 (supervisório) implementada na
-branch `projeto/03-supervisor`, criada a partir da 02: `make test ETAPA=03` passa com os
-19 testes do professor, 12 executáveis autorais C++ e 49 casos autorais Python.
+Situação: etapas 00, 01 e 02 integradas na `main` (a 02 pela PR #3, em 07/12/2026). Etapa 03
+(supervisório) implementada na branch `projeto/03-supervisor`, na PR da etapa 03:
+`make test ETAPA=03` passa com os 19 testes do professor, 12 executáveis autorais C++ e
+49 casos autorais Python.
 
 ## Como rodar o supervisório (etapa 03)
 
