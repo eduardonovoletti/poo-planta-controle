@@ -66,6 +66,8 @@ class TestLeitorTelemetria(unittest.TestCase):
             "bomba texto": {"atuadores": {"bomba": "75", "aquecedor": 20}},
             "bomba booleana": {"atuadores": {"bomba": True, "aquecedor": 20}},
             "atuador extra": {"atuadores": {"bomba": 1, "aquecedor": 2, "valvula": 3}},
+            "atuadores como lista": {"atuadores": [75, 20]},
+            "leituras como objeto": {"leituras": {}},
             "motivo desconhecido": {"motivo_seguro": "falta_de_energia"},
             "alarmes objeto": {"alarmes": {}},
             "alarme sem severidade": {"alarmes": [{"codigo": "X", "mensagem": "m"}]},
@@ -94,6 +96,7 @@ class TestLeitorTelemetria(unittest.TestCase):
             "nivel duplicado": [nivel, nivel],
             "campo extra na leitura": [dict(nivel, origem="x"), temperatura],
             "leituras vazias": [],
+            "leitura que nao e objeto": [48.5, temperatura],
         }
         for nome, leituras in casos.items():
             with self.subTest(nome), self.assertRaises(ErroTelemetria):

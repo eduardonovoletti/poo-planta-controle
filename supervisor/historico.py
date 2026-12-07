@@ -87,10 +87,6 @@ class RepositorioHistorico:
             raise ErroHistorico(f"pasta do historico inacessivel: {erro}") from None
         self._executar(lambda con: con.execute(_ESQUEMA))
 
-    @property
-    def caminho(self) -> Path:
-        return self._caminho
-
     def _executar(self, operacao):
         """Abre, executa numa transação e fecha: nada fica aberto entre atualizações da tela."""
         try:

@@ -16,7 +16,7 @@
 Situação: etapas 00 e 01 integradas na `main`. Etapa 02 implementada na branch
 `projeto/02-controle`, aguardando a revisão da PR. Etapa 03 (supervisório) implementada na
 branch `projeto/03-supervisor`, criada a partir da 02: `make test ETAPA=03` passa com os
-19 testes do professor, 12 executáveis autorais C++ e 46 casos autorais Python.
+19 testes do professor, 12 executáveis autorais C++ e 48 casos autorais Python.
 
 ## Como rodar o supervisório (etapa 03)
 
@@ -129,12 +129,13 @@ Os testes C++ ficam em `tests/cpp/autorais_<arquivo>.cpp`; a coluna "Teste" indi
 | `LeitorTelemetria::converter` | 7, 8 | `NIVEL_BAIXO` crítico e `TEMP_ALTA` aviso | lidos na ordem, com severidade | `telemetria.py::test_alarmes_sao_lidos_na_ordem` | C | — |
 | `LeitorTelemetria::converter` | 5 | sem `comando_solicitado`; com ele nulo | aceitos (o teste do professor não tem o campo) | `telemetria.py::test_sem_comando_solicitado_e_aceita` | F | — |
 | `LeitorTelemetria::converter` | 6 | valores 0 e 100, ciclo 1; −0,001 e 100,001 | extremos aceitos; fora da faixa recusados | `telemetria.py::test_fronteiras_de_valores` | F | — |
-| `LeitorTelemetria::converter` | 6 (tipo incompatível) | 19 casos: versão `true`/2, ciclo `"3"`/3.0/0, sessão vazia, bomba `"75"`/`true`, atuador extra, motivo desconhecido, alarme incompleto, situação `recusado`, comando id 0 ou bomba 101... | `ErroTelemetria` | `telemetria.py::test_tipos_errados_sao_recusados` | X | — |
-| `LeitorTelemetria::converter` | 6 (unidade/tipo) | nível em `C`, temperatura em `%`, `pressao`, status `falha` com valor nulo, tag vazia, sem temperatura, nível duplicado, campo extra, lista vazia | `ErroTelemetria` | `telemetria.py::test_leituras_incoerentes_sao_recusadas` | X | — |
+| `LeitorTelemetria::converter` | 6 (tipo incompatível) | 21 casos: versão `true`/2, ciclo `"3"`/3.0/0, sessão vazia, bomba `"75"`/`true`, atuador extra, atuadores como lista, leituras como objeto, motivo desconhecido, alarme incompleto, situação `recusado`, comando id 0 ou bomba 101... | `ErroTelemetria` | `telemetria.py::test_tipos_errados_sao_recusados` | X | — |
+| `LeitorTelemetria::converter` | 6 (unidade/tipo) | nível em `C`, temperatura em `%`, `pressao`, status `falha` com valor nulo, tag vazia, sem temperatura, nível duplicado, campo extra, lista vazia, item que não é objeto | `ErroTelemetria` | `telemetria.py::test_leituras_incoerentes_sao_recusadas` | X | — |
 | `LeitorTelemetria::converter` | 5, 6 | cada um dos 10 campos obrigatórios faltando; campo desconhecido | `ErroTelemetria` | `telemetria.py::test_campos_faltando_ou_extras_sao_recusados` | X | — |
 | `LeitorTelemetria::converter_timestamp` | 6 | 29/02/2024; sem `T`, sem `Z`, mês sem zero, 30/02, hora 24, vazio, número | o primeiro aceito; os demais recusados | `telemetria.py::test_timestamp_fora_do_formato_e_recusado` | F/X | — |
 | `LeitorTelemetria::ler` | 6 (ausente, JSON inválido) | ausente, `{`, vazio, `null`, `[]`, `{}`, texto, `NaN`, `Infinity`, bytes não UTF-8 | `ErroTelemetria` ("ausente" no primeiro) | `telemetria.py::test_documentos_invalidos_e_arquivo_ausente` | X | — |
 | `LeitorTelemetria::ler` | 5 | arquivo válido | mesma `Telemetria` que `converter` | `telemetria.py::test_ler_arquivo_valido` | C | — |
+| `Telemetria::leitura` | — | tipo ausente | `KeyError` | — | X | não testado: inalcançável para `nivel`/`temperatura`, porque o leitor exige exatamente uma leitura de cada |
 | `Telemetria::confirmacao` | 5, 8 | comando 3 com `ultimo_comando` 2 | `aguardando`, texto com #3 e #2 | `telemetria.py::test_planta_ainda_nao_aceitou` | C | — |
 | `Telemetria::confirmacao` | 5, 8 | `ultimo_comando` 3 e 4 para o comando 3 | `confirmado` (o limite é `>=`) | `telemetria.py::test_ultimo_comando_igual_ao_id_confirma` | F | — |
 | `Telemetria::confirmacao` | 5, 6, 8 | comando 3 `expirado` com `ultimo_comando` 3 | `expirado` prevalece sobre confirmado | `telemetria.py::test_expirado_prevalece` | C | — |
@@ -159,6 +160,7 @@ Os testes C++ ficam em `tests/cpp/autorais_<arquivo>.cpp`; a coluna "Teste" indi
 | `exportar_csv` | 9 | nulos; lista vazia; sessão com vírgula e aspas | campos vazios; só cabeçalho; texto escapado e relido igual | `historico.py::test_campos_nulos_viram_vazio_e_sem_registros_so_cabecalho`, `test_sessao_com_virgula_e_aspas_e_escapada` | F | — |
 | `app.py` (tela) | 8 | telemetria recente, comando 3 aceito | tabela de leituras exata; atuação observada 75/20 e solicitada 100/0; "Planta confirmou o comando #3."; idade 0,0 s; nenhum aviso | `tela.py::test_mostra_leituras_unidades_atuacao_e_confirmacao` | C | — |
 | `app.py` (tela) | 5, 8 | comando 3 com `ultimo_comando` 2 | "Comando #3 aguardando a planta (último aceito: #2)." | `tela.py::test_comando_aguardando_confirmacao` | C | — |
+| `app.py` (tela) | 5, 6, 8 | comando 3 `expirado` e `motivo_seguro` `comando_expirado` | aviso "Comando #3 expirou..." e aviso de estado seguro | `tela.py::test_comando_expirado_e_avisado` | C | — |
 | `app.py` (tela) | 7, 8 | `NIVEL_BAIXO` crítico e `TEMP_ALTA` aviso; sem alarmes | erro e aviso com código e mensagem; "Nenhum alarme ativo." | `tela.py::test_alarmes_aparecem_com_severidade`, `test_sem_alarmes` | C | — |
 | `app.py` (tela) | 6, 7, 8 | timestamp 30 s atrás | aviso `AQUISICAO_OBSOLETA`; leituras ainda visíveis; idade ≥ 30 s | `tela.py::test_telemetria_antiga_gera_aquisicao_obsoleta` | C | — |
 | `app.py` (tela) | 8 | `motivo_seguro` `sem_arquivo` | aviso de estado seguro | `tela.py::test_estado_seguro_da_planta_e_avisado` | C | — |
@@ -167,6 +169,7 @@ Os testes C++ ficam em `tests/cpp/autorais_<arquivo>.cpp`; a coluna "Teste" indi
 | `app.py` (tela) | 8, 9 | ciclos 1 a 3 | histórico com os 3; gráfico de nível e de temperatura; botão "Exportar CSV desta consulta" | `tela.py::test_historico_graficos_e_exportacao` | C | o conteúdo do CSV baixado pela tela não é lido no teste (o `AppTest` só expõe o link); o conteúdo é testado em `exportar_csv` com a mesma consulta |
 | `app.py` (tela) | 6 (reinício), 9 | sessões "antiga" (3 ciclos) e "nova" (2) | "nova" selecionada; trocar para "antiga" mostra 3; últimos 2 mostra [2, 3] | `tela.py::test_consulta_por_sessao_e_quantidade` | C | — |
 | `app.py` (tela) | 6, 9 | `historico.sqlite3` corrompido | erro "Histórico indisponível" sem exceção; leituras continuam | `tela.py::test_historico_corrompido_nao_derruba_a_tela` | X | — |
+| `app.py` (tela) | 6, 9 | banco que abre, mas com a tabela `aquisicoes` de outro esquema | erros "Falha ao registrar no histórico" e "Falha ao consultar o histórico" sem exceção; leituras continuam | `tela.py::test_historico_de_outro_esquema_mostra_erros_sem_cair` | X | — |
 | planta → controlador C++ → telemetria → tela | 1, 5, 8, 9 | planta seed 7 + `controlador --uma-vez` em dois ciclos | comando 1 aguardando; planta aceita o 1; tela mostra os valores da planta, a atuação aplicada e o comando 2 aguardando; histórico (1, 0, 1) e (2, 1, 2) | `fluxo_completo.py::test_planta_ate_a_tela` | C | só roda por `make test`, que informa o executável do controlador |
 | `app.py` atualização automática | 8 | `st.fragment(run_every=1)` com a planta rodando | a tela acompanha os ciclos sozinha | verificação manual no navegador (pendente) | — | o `AppTest` executa o script uma vez por `run()` e não espera o temporizador do fragmento |
 

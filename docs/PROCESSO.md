@@ -303,7 +303,7 @@ Implementação, por Fabio, na branch `projeto/03-supervisor` (criada a partir d
 | Verificação | Resultado |
 |---|---|
 | `make test ETAPA=02` | **PASSOU** — 17 testes do professor, 12 executáveis autorais C++ |
-| `make test ETAPA=03` (branch `projeto/03-supervisor`) | **PASSOU** — 19 testes do professor, 12 executáveis autorais C++ e 46 casos autorais Python |
+| `make test ETAPA=03` (branch `projeto/03-supervisor`) | **PASSOU** — 19 testes do professor, 12 executáveis autorais C++ e 48 casos autorais Python |
 | planta real + controlador contínuo + tela (14 ciclos, proporcional) | sem exceção na tela; 1 linha por sessão/ciclo no histórico; `AQUISICAO_OBSOLETA` depois que a planta parou; servidor Streamlit responde em `/_stcore/health` |
 | planta real + controlador contínuo (25 ciclos, as duas políticas) | todos os comandos aceitos (`ultimo_comando` = id, `erro_comando` nulo); proporcional estabiliza em 60 % e 39,8 °C |
 | `ETAPA_ATUAL` na branch `projeto/02-controle` | `02` |

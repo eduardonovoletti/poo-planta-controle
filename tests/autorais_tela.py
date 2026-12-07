@@ -1,6 +1,8 @@
 """Tela do supervisório (AppTest, sem navegador): apresentação, diagnósticos e histórico."""
 
+from contextlib import closing
 from pathlib import Path
+import sqlite3
 import tempfile
 import unittest
 
@@ -49,6 +51,15 @@ class TestTela(unittest.TestCase):
         gravar_telemetria(self.dados, documento_recente(ultimo_comando=2))
         tela = abrir_tela(self.dados)
         self.assertIn("Comando #3 aguardando a planta (último aceito: #2).", textos(tela.info))
+
+    def test_comando_expirado_e_avisado(self):
+        expirado = {"id": 3, "ciclo_emissao": 3, "atuadores": {"bomba": 100.0, "aquecedor": 0.0},
+                    "situacao": "expirado"}
+        gravar_telemetria(self.dados, documento_recente(ultimo_comando=3, motivo_seguro="comando_expirado",
+                                                        comando_solicitado=expirado))
+        avisos = textos(abrir_tela(self.dados).warning)
+        self.assertIn("Comando #3 expirou sem um comando novo aceito; a planta zera os atuadores.", avisos)
+        self.assertIn("Planta em estado seguro (atuadores zerados): `comando_expirado`", avisos)
 
     def test_alarmes_aparecem_com_severidade(self):
         alarmes = [{"codigo": "NIVEL_BAIXO", "mensagem": "Nivel abaixo da faixa", "severidade": "critico"},
@@ -139,6 +150,19 @@ class TestTela(unittest.TestCase):
         tela = abrir_tela(self.dados)
         self.assertFalse(tela.exception)
         self.assertTrue(any(erro.startswith("Histórico indisponível") for erro in textos(tela.error)))
+        self.assertEqual(tabela(tela, "Tag")["Valor"].tolist(), [48.5, 26.2])
+
+    def test_historico_de_outro_esquema_mostra_erros_sem_cair(self):
+        # Um banco que abre, mas com a tabela de outra versão: gravar e consultar falham.
+        with closing(sqlite3.connect(self.dados / ARQUIVO_HISTORICO)) as conexao, conexao:
+            conexao.execute("CREATE TABLE aquisicoes (sessao TEXT, ciclo INTEGER)")
+            conexao.execute("INSERT INTO aquisicoes VALUES ('antiga', 1)")
+        gravar_telemetria(self.dados, documento_recente())
+        tela = abrir_tela(self.dados)
+        self.assertFalse(tela.exception)
+        erros = textos(tela.error)
+        self.assertTrue(any(erro.startswith("Falha ao registrar no histórico") for erro in erros), erros)
+        self.assertTrue(any(erro.startswith("Falha ao consultar o histórico") for erro in erros), erros)
         self.assertEqual(tabela(tela, "Tag")["Valor"].tolist(), [48.5, 26.2])
 
 
