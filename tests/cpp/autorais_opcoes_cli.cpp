@@ -65,6 +65,19 @@ void testaArgumentosInvalidos() {
     verificarRecusa({"--dados", "d", "--intervalo-ms", "100ms"}, "intervalo com sufixo");
 }
 
+// Caso comum e falha: --politica aceita só os nomes conhecidos; o padrão é liga-desliga.
+void testaPolitica() {
+    verificar(OpcoesCli::interpretar({"--dados", "d"}).politica == "liga-desliga", "padrao deve ser liga-desliga");
+    verificar(OpcoesCli::interpretar({"--dados", "d", "--politica", "proporcional"}).politica == "proporcional",
+              "--politica proporcional deve ser aceita");
+    verificar(OpcoesCli::interpretar({"--politica", "liga-desliga", "--dados", "d", "--uma-vez"}).politica ==
+                  "liga-desliga",
+              "--politica liga-desliga deve ser aceita em qualquer posicao");
+    verificarRecusa({"--dados", "d", "--politica"}, "politica sem nome");
+    verificarRecusa({"--dados", "d", "--politica", "pid"}, "politica desconhecida");
+    verificarRecusa({"--dados", "d", "--politica", "Proporcional"}, "politica com maiuscula");
+}
+
 // Fronteira: --ajuda dispensa --dados.
 void testaAjudaDispensaDados() {
     verificar(OpcoesCli::interpretar({"--ajuda"}).ajuda, "--ajuda deve ser aceito sozinho");
@@ -78,9 +91,10 @@ int main() {
         testaModoContinuoPadrao();
         testaLimitesDoIntervalo();
         testaArgumentosInvalidos();
+        testaPolitica();
         testaAjudaDispensaDados();
         std::cout << "OK: OpcoesCli - forma do contrato, modo continuo, limites do intervalo, "
-                     "argumentos invalidos e ajuda\n";
+                     "argumentos invalidos, politica e ajuda\n";
         return 0;
     } catch (const std::exception& erro) {
         std::cerr << "FALHOU: OpcoesCli - " << erro.what() << '\n';

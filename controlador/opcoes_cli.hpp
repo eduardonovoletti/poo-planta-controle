@@ -12,12 +12,13 @@ public:
 };
 
 // Opções da linha de comando:
-//   controlador --dados DIR [--uma-vez] [--intervalo-ms N]
+//   controlador --dados DIR [--uma-vez] [--intervalo-ms N] [--politica liga-desliga|proporcional]
 //   controlador --ajuda
 struct OpcoesCli {
     std::filesystem::path dados;
     bool umaVez = false;
     int intervaloMs = 500;  // pausa entre leituras no modo contínuo
+    std::string politica = "liga-desliga";  // um dos PoliticaControle::nomesValidos()
     bool ajuda = false;
 
     static constexpr int INTERVALO_MINIMO_MS = 50;

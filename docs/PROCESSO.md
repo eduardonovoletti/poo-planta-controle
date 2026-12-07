@@ -1,0 +1,316 @@
+# Processo de desenvolvimento — passo a passo
+
+Este documento conta **como** o projeto vem sendo feito: de onde veio o código, como
+a dupla organiza o repositório, qual é a rotina de cada etapa e o que já foi entregue
+em cada uma. Ele complementa os outros documentos sem repetir o conteúdo deles:
+
+| Documento | Responde a |
+|---|---|
+| [CENARIO.md](CENARIO.md) | **o que** o controlador deve fazer (alvos, políticas, alarmes, prazos) |
+| [ARQUITETURA.md](ARQUITETURA.md) | **com quais classes** (responsabilidades, UML, padrões) |
+| [CONTRATO.md](CONTRATO.md) | **como os processos conversam** (formato dos arquivos JSON) |
+| [TESTES.md](TESTES.md) | **como escrever** testes autorais |
+| [PASSAGEM_ETAPA_02.md](PASSAGEM_ETAPA_02.md) | o que falta para fechar a etapa 02 |
+| **PROCESSO.md** (este) | **como o trabalho é feito** e em que ponto está |
+
+Situação em 06/12/2026: etapas 00 e 01 integradas na `main`; etapa 02 implementada na branch `projeto/02-controle`, aguardando PR.
+
+---
+
+## 1. O que é o projeto
+
+Trabalho da disciplina de Programação Orientada a Objetos. São três processos
+independentes que conversam **apenas por arquivos JSON** na pasta `dados/`:
+
+```text
+Planta (Python, pronta) -> planta.json -> Controlador (C++, da dupla) -> telemetria.json -> Supervisório (Streamlit, da dupla)
+     ^                                          |
+     +------------- comando_planta.json --------+
+```
+
+| Processo | Linguagem | Quem faz | Papel |
+|---|---|---|---|
+| `planta/` | Python | professor (pronto) | simula um tanque: nível `LT-01` e temperatura `TT-01`; aplica bomba e aquecedor |
+| `controlador/` | C++17 | dupla | lê a aquisição, valida, decide a atuação (política), emite comando e publica telemetria |
+| `supervisor/` | Python + Streamlit | dupla | mostra a telemetria e os alarmes ao operador; nunca lê a planta diretamente |
+
+Cada arquivo tem **um único escritor**: a planta grava `planta.json`, o controlador grava
+`comando_planta.json`, `telemetria.json` e o seu estado. O supervisório só lê.
+
+---
+
+## 2. De onde vem o repositório
+
+1. **Base do professor.** O professor Rafael Emerick publicou o starter em
+   `rafaelrezo/poo-planta-controle`. Os três primeiros commits (21/10/2026) são dele
+   e devem ser preservados: eles marcam o que foi fornecido.
+2. **Fork de entrega da dupla.** O Eduardo fez o fork em
+   `eduardonovoletti/poo-planta-controle`. **Este é o repositório de entrega.**
+3. **Segundo integrante.** Entra como colaborador do fork do Eduardo, clona esse fork
+   e trabalha nas mesmas branches. A autoria fica registrada no autor de cada commit.
+
+Regras herdadas do enunciado:
+
+- O clone tem **somente** o remote `origin`, apontando para o fork de entrega.
+  Não se adiciona `upstream` (o `gh` cria um automaticamente; ele foi removido).
+- Toda PR vai para a `main` **do próprio fork**, nunca para o repositório do professor.
+- Conferência: `git remote -v` deve mostrar só
+  `origin https://github.com/eduardonovoletti/poo-planta-controle`.
+
+---
+
+## 3. Preparar o ambiente (feito uma vez por máquina)
+
+O `Makefile` usa ferramentas POSIX (`find`, `mkdir -p`, `g++`), então no Windows tudo
+roda dentro do **WSL (Ubuntu)**. No PowerShell/Git Bash, `make` e `g++` não existem e
+`python3` pode abrir a Microsoft Store.
+
+```bash
+# dentro do Ubuntu (WSL)
+sudo apt update
+sudo apt install -y build-essential make g++ lcov gcovr python3-venv python3-pip
+
+git clone https://github.com/eduardonovoletti/poo-planta-controle.git
+cd poo-planta-controle
+
+# ambiente Python para o supervisório e a cobertura
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+
+make test        # usa a etapa escrita em ETAPA_ATUAL
+```
+
+Um clone feito pelo Windows (por exemplo em `C:\Users\<voce>\poo-planta-controle`)
+também funciona: no WSL ele aparece em `/mnt/c/Users/<voce>/poo-planta-controle`.
+
+A biblioteca de JSON do C++ (**nlohmann/json 3.11.3**) já está copiada em
+`controlador/vendor/nlohmann/` com a licença MIT. Ela não precisa ser instalada, nem
+na máquina nem na CI.
+
+---
+
+## 4. Como o trabalho é dividido: etapas, branches e testes cumulativos
+
+O enunciado divide o projeto em **etapas**. Cada etapa tem uma branch com nome fixo,
+e os testes do professor são **cumulativos**: a etapa N roda os testes de todas as
+anteriores mais os seus.
+
+| Etapa | Branch | `ETAPA_ATUAL` | O que os testes passam a cobrar |
+|---|---|---|---|
+| 00 | `projeto/00-ambiente` | `00` | planta e compilação inicial |
+| 01 | `projeto/01-aquisicao` | `01` | + aquisição, falhas e ao menos um teste autoral C++ |
+| 02 | `projeto/02-controle` | `02` | + comando emitido e confirmado pela planta |
+| 03 | `projeto/03-supervisor` | `03` | + tela Streamlit e testes autorais Python |
+| 04 | `projeto/04-entrega` | `03` | regressão completa, README final |
+
+Três mecanismos amarram isso:
+
+- **`ETAPA_ATUAL`**: arquivo de uma linha na raiz. `make test` sem argumento roda a
+  etapa escrita nele. Ele muda **na própria branch da etapa**, no mesmo incremento,
+  para que a `main` continue verificando tudo depois do merge.
+- **CI (GitHub Actions, `.github/workflows/testes.yml`)**: escolhe a etapa **pelo nome
+  da branch**. Uma branch com outro nome falha com `Branch sem etapa prevista`.
+  Por isso não se criam branches com nomes livres.
+- **Testes autorais**: a partir da etapa 01, `make test` exige ao menos um executável
+  `tests/cpp/autorais_*.cpp`; na 03, também casos `tests/autorais_*.py`.
+
+---
+
+## 5. Rotina de cada etapa (o passo a passo que vem sendo seguido)
+
+Os passos abaixo foram aplicados nas etapas 00 e 01 e são os mesmos para as próximas.
+
+### Passo 1 — Partir da `main` atualizada
+
+```bash
+git switch main
+git pull --ff-only origin main
+git switch -c projeto/NN-nome      # ou: git switch projeto/NN-nome, se já existir no GitHub
+```
+
+A etapa seguinte só começa depois que a PR da anterior foi integrada.
+
+### Passo 2 — Ver o que falta pelos testes
+
+```bash
+make test ETAPA=NN
+```
+
+Os testes do professor da nova etapa **falham** no início. Essa falha é a lista do que
+falta. Exemplo real: na etapa 02, `make test ETAPA=02` falha exatamente em
+`test_comando_aplicado_no_proximo_ciclo` e `test_mesmo_ciclo_nao_gera_novo_comando`.
+
+### Passo 3 — Decidir antes de codificar
+
+As decisões de engenharia (alvos, limites, políticas, padrões de projeto) vão primeiro
+para `docs/CENARIO.md` e `docs/ARQUITETURA.md`, com a justificativa. Os números são
+conferidos contra o modelo da planta. Por exemplo, a temperatura máxima alcançável é
+57,5 °C, então nenhum alvo ou alarme pode ficar acima dela.
+
+### Passo 4 — Uma classe por vez, sempre com o seu teste
+
+Para cada classe:
+
+1. Criar `controlador/<nome>.hpp` e `controlador/<nome>.cpp`. Toda lógica fica **fora** do
+   `main.cpp`, porque o Makefile não liga `main.o` aos testes autorais.
+2. Validar a invariante no construtor. Objetos de valor (`Medicao`, `Atuacao`) são imutáveis.
+3. Criar `tests/cpp/autorais_<nome>.cpp`, com um `main` que retorna 0 ou 1 e as funções
+   `verificar` / `verificarRecusa`. O modelo é `tests/cpp/autorais_medicao.cpp`.
+4. Cobrir, para cada responsabilidade, **um caso comum, uma fronteira e uma falha**,
+   conferindo valores e não apenas "não travou". Usar pastas temporárias e valores
+   escolhidos, nunca sorteios.
+
+### Passo 5 — Provar que o teste detecta erro
+
+Depois que o teste passa, **quebra-se o código de propósito**. Por exemplo, trocar `>`
+por `>=`, `is_number_integer()` por `is_number()` ou `rename` por cópia. Em seguida
+confirma-se que o teste falha e volta a passar quando o código é restaurado. Cada uma
+dessas provas fica anotada na coluna "validação" do `AI_LOG.md`.
+
+### Passo 6 — Commit pequeno
+
+Um commit por incremento coerente (classe + teste), com mensagem em primeira pessoa no
+passado: "Criei…", "Adicionei…", "Corrigi…", "Liguei…". O autor do commit é o integrante
+que fez o trabalho.
+
+### Passo 7 — Registrar o uso de IA
+
+Toda ajuda de IA vira uma linha no [AI_LOG.md](../AI_LOG.md), com estes campos:
+**data e ferramenta**, **pedido**, **o que foi aceito**, **o que foi rejeitado** e a
+**justificativa técnica e a validação**. As sugestões rejeitadas também são registradas.
+Exemplos: o alarme `TEMP_BAIXA` foi retirado, o Observer foi preterido e os campos extras
+deixaram de ser ignorados. Se não houve uso de IA, isso também é registrado.
+
+### Passo 8 — Atualizar a documentação
+
+- `docs/ARQUITETURA.md`: tabela de classes, coluna **Etapa** e diagrama UML (Mermaid).
+- `README.md`: uma linha nova na **matriz de testes autorais** para cada comportamento testado.
+- `ETAPA_ATUAL`: passa para o número da etapa.
+
+### Passo 9 — Validar do zero
+
+```bash
+make test ETAPA=NN
+make cobertura ETAPA=NN PYTHON=.venv/bin/python   # relatório em build/relatorios/
+```
+
+A pasta `vendor/` fica fora da cobertura.
+
+### Passo 10 — PR, revisão cruzada e merge
+
+```bash
+git push -u origin projeto/NN-nome
+```
+
+Abrir a PR para a `main` **do fork de entrega**, preenchendo
+`.github/pull_request_template.md`: o incremento, as evidências (comando, CI, casos
+testados, cobertura), a revisão cruzada e a IA. A CI tem que estar verde. O outro
+integrante **revisa** a PR antes do merge. Depois do merge, volta-se ao Passo 1.
+
+---
+
+## 6. Linha do tempo: o que foi feito em cada etapa
+
+### Base do professor — 21/10/2026
+
+| Commit | Conteúdo |
+|---|---|
+| `491d113` | planta JSON pronta, esqueletos do controlador e do supervisório |
+| `bba19ae` | actions da CI fixadas por commit |
+| `35b102b` | guia de primeiro uso; testes autorais com cobertura |
+
+### Etapa 00 — ambiente, cenário e arquitetura (03/12/2026, PR #1)
+
+1. Ambiente WSL preparado (make, g++, lcov, gcovr, venv); fork clonado; remote `upstream`
+   removido; `make test ETAPA=00` com 12 testes OK.
+2. Leitura do contrato. Ficou decidido que uma aquisição é identificada por
+   **sessão + ciclo**, e não pelo timestamp, porque vários ciclos podem cair no mesmo segundo.
+3. `0a3b73f` — `docs/CENARIO.md`: alvos de **60 % de nível** e **40 °C**, faixas de
+   operação, políticas liga-desliga e proporcional, prazos. Os parâmetros foram conferidos
+   pelas contas do modelo: bomba de equilíbrio 33,3 %, aquecedor de equilíbrio 53,3 %,
+   temperatura máxima 57,5 °C.
+4. `014d8c9` — alarmes com **limites inclusivos** (`NIVEL_BAIXO ≤ 20`, `NIVEL_ALTO ≥ 90`,
+   `TEMP_ALTA ≥ 50`). O `TEMP_BAIXA` saiu porque dispararia em toda partida (fadiga de alarmes).
+5. `9a3eb94` — `docs/ARQUITETURA.md` com as classes e o UML. Os padrões escolhidos foram
+   **Strategy** (políticas), **Command** (comandos) e **Repository** (estado). O
+   **Observer** para alarmes ficou registrado como alternativa descartada.
+6. `bea247f` — registro de IA da etapa. Merge `82ed60a`.
+
+### Etapa 01 — aquisição e telemetria em C++ (03 a 06/12/2026, PR #2)
+
+| Commit | O que entrou | Ponto de atenção |
+|---|---|---|
+| `5a4ba7f` | nlohmann/json 3.11.3 em `controlador/vendor/` | o contrato proíbe tratar JSON com regex; copiar a biblioteca evita instalação na CI |
+| `b261504` | `Medicao`: imutável, valida tag, tipo, unidade, status e valor finito em 0–100 | sem `atualizar()`: uma medição é o fato de um ciclo |
+| `d1579b4` | `Atuacao` e `Aquisicao` | identidade por sessão **e** ciclo (após reinício o ciclo recomeça); `Aquisicao` não conhece JSON |
+| `1706f59` | `LeitorAquisicao` e `ArquivoJson::ler` | tipos JSON estritos (`"3"`, `3.0`, `true` não são inteiros); campos extras recusados |
+| `12882ec` | `ArquivoJson::gravarAtomico` e `Telemetria` | temporário na mesma pasta + `rename`; sem `fsync` (limitação registrada) |
+| `da32223` | `Controlador::processarCiclo()`, `OpcoesCli`, `main.cpp` | retornos `0` ok, `1` aquisição inválida, `2` argumentos inválidos; diagnósticos em `stderr`; modo contínuo |
+| `a86bce9` | `ETAPA_ATUAL` = `01` | — |
+| `1b2ca4d` | ARQUITETURA e UML atualizados | — |
+| `b926651` | AI_LOG da etapa 01 | — |
+
+Merge `7071943`. Resultado: `make test ETAPA=01` com **15 testes do professor e 8
+executáveis autorais C++**, todos passando.
+
+### Etapa 02 — controle (06/12/2026)
+
+Revisão e preparação, por Eduardo:
+
+| Commit | Conteúdo |
+|---|---|
+| `b520d21` | correção do CENARIO: os diagnósticos `AQUISICAO_INDISPONIVEL` e `AQUISICAO_OBSOLETA` passam para o **supervisório**, porque, pelo contrato, o controlador não grava telemetria quando a entrada é inválida |
+| `eaae9c5` | matriz de testes autorais no README (39 linhas, cobrindo as classes da etapa 01) |
+| `b6dd558` | guia [PASSAGEM_ETAPA_02.md](PASSAGEM_ETAPA_02.md) |
+| `03be7ca` | AI_LOG da revisão |
+
+Implementação, por Fabio:
+
+| Commit | O que entrou | Ponto de atenção |
+|---|---|---|
+| `4e6a952`, `1c1e531` | este documento de processo | — |
+| `3f3f07c` | decisão: aquisição com mais de 3 s publica telemetria mas **não emite comando** (CENARIO 6.2) | sem comando novo, a planta vai sozinha ao estado seguro em 5 ciclos |
+| `49c1096` | `Alarme`, `RegraLimite`, `AvaliadorAlarmes`; alarmes publicados na telemetria | limites inclusivos testados em 19,9 / 20,0 / 20,1 |
+| `4b16dba` | **Strategy**: `PoliticaControle`, `PoliticaLigaDesliga`, `PoliticaProporcional` | nível 58 % com a bomba ligada: 100 % × 53,3 % |
+| `04c8f7c` | **Command**: `ComandoAtuacao`, `GerenciadorComandos` | próximo id = `max(id salvo, ultimo_comando) + 1`; um comando por aquisição |
+| `4f8f9ca` | **Repository**: `RepositorioEstado` em `controlador_estado.json` | arquivo inválido volta ao estado inicial com aviso, sem derrubar o controlador |
+| `066935b` | tudo ligado no `Controlador`; opção `--politica` | estado relido a cada ciclo e salvo só no fim |
+| `ab8a341`, `c927928`, `7c686fe` | `ETAPA_ATUAL` = `02`, ARQUITETURA e UML, matriz, AI_LOG | — |
+| `ba47696` | **expiração de comando**: prazo de 5 ciclos pendente e aviso `comando_expirado` da planta | revisão contra o enunciado (seção 8 pede testes de expiração) |
+| `8d45eb5` | `comando_solicitado` na telemetria, para o supervisório mostrar a confirmação | extensão do contrato em campo separado de `atuadores` (requisitos 5 e 8) |
+| (seguintes) | matriz com os números de requisito do enunciado, documentos e AI_LOG | — |
+
+---
+
+## 7. Estado atual (06/12/2026)
+
+| Verificação | Resultado |
+|---|---|
+| `make test ETAPA=02` | **PASSOU** — 17 testes do professor, 12 executáveis autorais C++ |
+| planta real + controlador contínuo (25 ciclos, as duas políticas) | todos os comandos aceitos (`ultimo_comando` = id, `erro_comando` nulo); proporcional estabiliza em 60 % e 39,8 °C |
+| `ETAPA_ATUAL` na branch `projeto/02-controle` | `02` |
+| `ETAPA_ATUAL` na `main` | `01` (muda com o merge da PR da etapa 02) |
+
+### Pendências de processo
+
+- Abrir a PR da etapa 02 e pedir a revisão do Eduardo.
+- Revisão cruzada das PRs #1 (etapa 00) e #2 (etapa 01) pelo segundo integrante.
+- Preencher no README os nomes e os usuários GitHub da dupla.
+- Rodar `make cobertura ETAPA=02` com o `.venv` (no WSL, exige antes
+  `sudo apt install -y python3.14-venv`).
+- Etapa 03: o supervisório deve aceitar telemetria sem `comando_solicitado`, porque o teste
+  fornecido monta a telemetria sem esse campo.
+
+---
+
+## 8. Depois da etapa 02
+
+- **Etapa 03 — supervisório** (`projeto/03-supervisor`): tela Streamlit que lê apenas
+  `telemetria.json`; mostra medições, atuação observada e alarmes; calcula os
+  diagnósticos `AQUISICAO_INDISPONIVEL` e `AQUISICAO_OBSOLETA` (> 3 s); testes autorais
+  Python (`tests/autorais_*.py`) com `AppTest`, que testa a tela sem abrir navegador.
+  Comando: `make test ETAPA=03 PYTHON=.venv/bin/python`. Os testes do professor cobram
+  a apresentação da leitura e mostrar com clareza quando a telemetria falta ou está inválida.
+- **Etapa 04 — entrega** (`projeto/04-entrega`): regressão completa e README final
+  (cenário, compilação, como executar os três processos, parâmetros, padrões, persistência,
+  divisão do trabalho e limitações).
