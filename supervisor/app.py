@@ -1,18 +1,169 @@
-"""Ponto de partida da interface; o controlador é responsável pelas decisões."""
+"""Tela do supervisório: apresenta a telemetria do controlador e registra o histórico.
 
+A tela só lê telemetria.json e só escreve no seu histórico SQLite. Ela não lê
+planta.json, não grava comandos e não recalcula a política de controle.
+"""
+
+from datetime import datetime, timezone
 import os
 from pathlib import Path
+import sys
 
+import pandas as pd
 import streamlit as st
+
+RAIZ = Path(__file__).resolve().parents[1]
+if str(RAIZ) not in sys.path:
+    sys.path.insert(0, str(RAIZ))
+
+from supervisor.diagnostico import MonitorAquisicao  # noqa: E402
+from supervisor.historico import (  # noqa: E402
+    ARQUIVO_HISTORICO, COLUNAS, ErroHistorico, RepositorioHistorico, exportar_csv,
+)
+from supervisor.telemetria import ErroTelemetria, LeitorTelemetria  # noqa: E402
+
+ARQUIVO_TELEMETRIA = "telemetria.json"
+INTERVALO_ATUALIZACAO_S = 1
+ULTIMOS_PADRAO = 300
+
+
+def mostrar_diagnostico(diagnostico):
+    texto = f"**{diagnostico.codigo}**: {diagnostico.mensagem}"
+    (st.error if diagnostico.severidade == "critico" else st.warning)(texto)
+
+
+def mostrar_aquisicao(telemetria, agora, monitor):
+    st.subheader("Aquisição")
+    st.caption(f"Origem: `{ARQUIVO_TELEMETRIA}` publicada pelo controlador. "
+               f"Dado obsoleto acima de {monitor.limite:g} s.")
+    colunas = st.columns(4)
+    colunas[0].metric("Sessão", telemetria.sessao[:8])
+    colunas[1].metric("Ciclo", telemetria.ciclo)
+    colunas[2].metric("Instante (UTC)", telemetria.timestamp.strftime("%H:%M:%S"))
+    colunas[3].metric("Idade", f"{telemetria.idade(agora):.1f} s")
+    st.caption(f"Sessão completa: `{telemetria.sessao}` · timestamp `{telemetria.timestamp.isoformat()}`")
+
+    st.subheader("Leituras")
+    st.dataframe(pd.DataFrame(
+        [{"Tag": leitura.tag, "Tipo": leitura.tipo, "Valor": leitura.valor,
+          "Unidade": leitura.unidade, "Status": leitura.status} for leitura in telemetria.leituras]),
+        hide_index=True)
+
+
+def mostrar_atuacao(telemetria):
+    st.subheader("Atuação")
+    observada, solicitada = st.columns(2)
+    with observada:
+        st.markdown("**Observada na planta** (aplicada neste ciclo)")
+        st.metric("Bomba", f"{telemetria.atuadores.bomba:.1f} %")
+        st.metric("Aquecedor", f"{telemetria.atuadores.aquecedor:.1f} %")
+        st.caption(f"Último comando aceito pela planta: #{telemetria.ultimo_comando}")
+    with solicitada:
+        comando = telemetria.comando_solicitado
+        st.markdown("**Solicitada pelo controlador**")
+        if comando is None:
+            st.caption("Sem comando publicado na telemetria.")
+        else:
+            st.metric("Bomba", f"{comando.atuadores.bomba:.1f} %")
+            st.metric("Aquecedor", f"{comando.atuadores.aquecedor:.1f} %")
+            st.caption(f"Comando #{comando.id}, emitido no ciclo {comando.ciclo_emissao}, "
+                       f"situação no controlador: {comando.situacao}")
+    confirmacao = telemetria.confirmacao()
+    if confirmacao.estado == "confirmado":
+        st.success(confirmacao.texto)
+    elif confirmacao.estado == "expirado":
+        st.warning(confirmacao.texto)
+    else:
+        st.info(confirmacao.texto)
+    if telemetria.motivo_seguro not in (None, "sem_comando"):
+        st.warning(f"Planta em estado seguro (atuadores zerados): `{telemetria.motivo_seguro}`")
+    if telemetria.erro_comando:
+        st.caption(f"Último erro de comando informado pela planta: {telemetria.erro_comando}")
+
+
+def mostrar_alarmes(telemetria, obsoleta):
+    st.subheader("Alarmes")
+    if obsoleta:
+        st.caption("Alarmes da última aquisição recebida; podem não valer mais.")
+    if not telemetria.alarmes:
+        st.success("Nenhum alarme ativo.")
+    for alarme in telemetria.alarmes:
+        texto = f"**{alarme.codigo}** ({alarme.severidade}): {alarme.mensagem}"
+        (st.error if alarme.severidade == "critico" else st.warning)(texto)
+
+
+def mostrar_historico(repositorio, sessao_atual):
+    st.subheader("Histórico")
+    sessoes = repositorio.sessoes()
+    if not sessoes:
+        st.info("Nenhuma aquisição registrada ainda.")
+        return
+    indice = sessoes.index(sessao_atual) if sessao_atual in sessoes else 0
+    filtro, quantidade = st.columns([3, 1])
+    sessao = filtro.selectbox("Sessão", sessoes, index=indice, key="sessao_historico")
+    ultimos = quantidade.number_input("Últimos ciclos", min_value=1, max_value=100000,
+                                      value=ULTIMOS_PADRAO, step=50, key="ultimos_historico")
+    registros = repositorio.consultar(sessao=sessao, ultimos=int(ultimos))
+    tabela = pd.DataFrame(registros, columns=COLUNAS)
+    st.caption(f"{len(registros)} de {repositorio.contar(sessao)} aquisições registradas nesta sessão. "
+               "Os snapshots guardam só o estado mais recente: ciclos podem faltar se a tela "
+               "não estiver aberta ou atualizar mais devagar que a planta.")
+    grafico_nivel, grafico_temperatura = st.columns(2)
+    with grafico_nivel:
+        st.markdown("**Nível LT-01 (%)**")
+        st.line_chart(tabela, x="ciclo", y="nivel", height=220)
+    with grafico_temperatura:
+        st.markdown("**Temperatura TT-01 (C)**")
+        st.line_chart(tabela, x="ciclo", y="temperatura", height=220)
+    st.dataframe(tabela, hide_index=True)
+    st.download_button("Exportar CSV desta consulta", exportar_csv(registros),
+                       file_name=f"historico_{sessao}.csv", mime="text/csv")
+
+
+def painel(dados: Path):
+    agora = datetime.now(timezone.utc)
+    monitor = MonitorAquisicao()
+    try:
+        telemetria = LeitorTelemetria.ler(dados / ARQUIVO_TELEMETRIA)
+    except ErroTelemetria as erro:
+        telemetria = None
+        mostrar_diagnostico(MonitorAquisicao.indisponivel(erro))
+
+    try:
+        repositorio = RepositorioHistorico(dados / ARQUIVO_HISTORICO)
+    except ErroHistorico as erro:
+        repositorio = None
+        st.error(f"Histórico indisponível: {erro}")
+
+    if telemetria is not None:
+        obsoleta = monitor.obsoleta(telemetria, agora)
+        diagnostico = monitor.avaliar(telemetria, agora)
+        if diagnostico is not None:
+            mostrar_diagnostico(diagnostico)
+        if repositorio is not None:
+            try:
+                repositorio.registrar(telemetria)
+            except ErroHistorico as erro:
+                st.error(f"Falha ao registrar no histórico: {erro}")
+        mostrar_aquisicao(telemetria, agora, monitor)
+        mostrar_atuacao(telemetria)
+        mostrar_alarmes(telemetria, obsoleta)
+
+    if repositorio is not None:
+        try:
+            mostrar_historico(repositorio, None if telemetria is None else telemetria.sessao)
+        except ErroHistorico as erro:
+            st.error(f"Falha ao consultar o histórico: {erro}")
 
 
 def main():
     dados = Path(os.environ.get("POO_DADOS", "dados"))
     st.title("Supervisório da planta didática")
     st.caption(f"Diretório de integração: {dados}")
-    st.info("Supervisório incompleto: implemente a leitura da telemetria do controlador.")
-    # Próximos incrementos: tabela, histórico, alarmes e diagnóstico de dados antigos.
-    # Não use planta.json como atalho: consuma telemetria.json produzida pelo C++.
+    automatico = st.toggle(f"Atualizar a cada {INTERVALO_ATUALIZACAO_S} s", value=True)
+    # Cada atualização relê a telemetria e tenta registrar; a chave sessão/ciclo
+    # do histórico impede que isso duplique linhas.
+    st.fragment(painel, run_every=INTERVALO_ATUALIZACAO_S if automatico else None)(dados)
 
 
 if __name__ == "__main__":
