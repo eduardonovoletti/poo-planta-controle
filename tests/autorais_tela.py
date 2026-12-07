@@ -6,7 +6,9 @@ import sqlite3
 import tempfile
 import unittest
 
-from apoio_supervisor import abrir_tela, documento, documento_recente, gravar_telemetria, instante_relativo, textos
+from apoio_supervisor import (
+    abrir_tela, documento, documento_recente, executar, gravar_telemetria, instante_relativo, textos,
+)
 from supervisor.historico import ARQUIVO_HISTORICO, RepositorioHistorico
 
 
@@ -107,7 +109,8 @@ class TestTela(unittest.TestCase):
         gravar_telemetria(self.dados, documento_recente(ciclo=1))
         tela = abrir_tela(self.dados)
         for _ in range(3):
-            tela.run(timeout=30)
+            executar(tela, self.dados)
+            self.assertEqual(tabela(tela, "ciclo")["ciclo"].tolist(), [1])
         tela = abrir_tela(self.dados)  # tela reiniciada
         self.assertEqual(RepositorioHistorico(self.dados / ARQUIVO_HISTORICO).contar(), 1)
         self.assertEqual(tabela(tela, "ciclo")["ciclo"].tolist(), [1])
@@ -139,9 +142,11 @@ class TestTela(unittest.TestCase):
         self.assertEqual(tela.selectbox[0].value, "nova")
         self.assertEqual(tela.selectbox[0].options, ["nova", "antiga"])
         self.assertEqual(tabela(tela, "ciclo")["ciclo"].tolist(), [1, 2])
-        tela.selectbox[0].select("antiga").run(timeout=30)
+        tela.selectbox[0].select("antiga")
+        executar(tela, self.dados)
         self.assertEqual(tabela(tela, "ciclo")["ciclo"].tolist(), [1, 2, 3])
-        tela.number_input[0].set_value(2).run(timeout=30)
+        tela.number_input[0].set_value(2)
+        executar(tela, self.dados)
         self.assertEqual(tabela(tela, "ciclo")["ciclo"].tolist(), [2, 3])
 
     def test_historico_corrompido_nao_derruba_a_tela(self):

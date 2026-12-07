@@ -51,10 +51,20 @@ def gravar_telemetria(diretorio, doc):
 
 
 def abrir_tela(diretorio):
+    """Tela nova (estado dos widgets vazio), executada sobre a pasta do teste."""
     from streamlit.testing.v1 import AppTest
 
+    return executar(AppTest.from_file(str(APP)), diretorio)
+
+
+def executar(tela, diretorio):
+    """Executa de novo a mesma tela, como uma atualização, sobre a pasta do teste.
+
+    Cada execução completa relê POO_DADOS; fora deste patch a tela leria a pasta
+    padrão `dados` do diretório corrente.
+    """
     with patch.dict(os.environ, {"POO_DADOS": str(diretorio)}):
-        return AppTest.from_file(str(APP)).run(timeout=30)
+        return tela.run(timeout=30)
 
 
 def textos(elementos):
