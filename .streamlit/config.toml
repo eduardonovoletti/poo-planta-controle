@@ -1,0 +1,9 @@
+# Tema do supervisório. O Streamlit lê este arquivo da pasta onde o comando é executado,
+# por isso o `make supervisor` precisa rodar na raiz do repositório.
+[theme]
+base = "dark"
+primaryColor = "#F28C28"              # destaque: botões, seletores e foco
+backgroundColor = "#1A1A1A"           # fundo da página
+secondaryBackgroundColor = "#262626"  # fundo de caixas, tabelas e campos
+textColor = "#F2F2F2"
+chartCategoricalColors = ["#F28C28", "#4FB3BF", "#E8E8E8"]  # 1ª cor: linha dos gráficos

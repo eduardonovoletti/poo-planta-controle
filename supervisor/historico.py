@@ -135,6 +135,32 @@ class RepositorioHistorico:
             lambda con: con.execute("SELECT COUNT(*) FROM aquisicoes WHERE sessao = ?", (sessao,)).fetchone()[0])
 
 
+def confirmacoes(registros: Iterable[RegistroHistorico]) -> list:
+    """Diz, para cada registro, se a planta aceitou o comando emitido naquele ciclo.
+
+    O `comando_situacao` gravado é sempre o do instante da emissão (quase sempre
+    "pendente"), porque a planta só confirma no ciclo seguinte. A confirmação aparece
+    nos registros posteriores da mesma sessão, quando `ultimo_comando >= comando_id`.
+    Devolve, na ordem recebida: "sim", "nao", "aguardando" (ainda não há registro
+    posterior da sessão) ou "" (ciclo sem comando).
+    """
+    registros = list(registros)
+    maior_aceito_depois = {}  # sessão -> maior ultimo_comando visto nos registros posteriores
+    resultado = []
+    for registro in reversed(registros):
+        maior = maior_aceito_depois.get(registro.sessao)
+        if registro.comando_id is None:
+            resultado.append("")
+        elif maior is None:
+            resultado.append("aguardando")
+        else:
+            resultado.append("sim" if maior >= registro.comando_id else "nao")
+        maior_aceito_depois[registro.sessao] = registro.ultimo_comando if maior is None \
+            else max(maior, registro.ultimo_comando)
+    resultado.reverse()
+    return resultado
+
+
 def exportar_csv(registros: Iterable[RegistroHistorico]) -> str:
     """CSV com cabeçalho e exatamente os registros recebidos (os da consulta da tela)."""
     saida = io.StringIO()

@@ -587,6 +587,27 @@ desligar na própria tela). Em cada atualização:
   encavalavam. O `grafico_linha` escreve a mesma estrutura (linha, ponto mais próximo com
   dica e zoom), e a atualização caiu para 0,06 s.
 
+### 8.6.1. Ajustes de exibição da etapa 04
+
+- **Hora local de Brasília na tela**, decisão do Eduardo: ele queria ver na tela o horário
+  do relógio dele, e o "Instante (UTC)" aparecia 3 horas adiantado. Só a exibição muda: o
+  contrato, a telemetria e o banco continuam em UTC, que não depende de fuso. A conversão usa
+  um deslocamento fixo de −3 h (`FUSO_EXIBICAO`), porque Brasília não tem mais horário de
+  verão desde 2019, e assim a tela não depende da base de fusos do sistema. O timestamp UTC
+  completo continua na legenda.
+- **Confirmação do comando anterior.** No modo contínuo sai um comando por ciclo, então o
+  comando mais novo da telemetria sempre está pendente. Quando o estado é "aguardando" e a
+  planta já aceitou algum comando, a tela mostra também "Planta confirmou o comando anterior, #N".
+- **Coluna `confirmado` no histórico** (`confirmacoes()` em `historico.py`), no lugar de
+  `comando_situacao`, que é a situação no instante da emissão e por isso quase sempre
+  "pendente". Para cada linha: "sim" se algum registro posterior da mesma sessão tem
+  `ultimo_comando >= comando_id`, "nao" se não, "aguardando" se ainda não há registro
+  posterior. A coluna é calculada na consulta e não é gravada; o banco e o CSV continuam com
+  as colunas originais.
+- **Tema e layout largo**: cores em `.streamlit/config.toml` (lido da pasta onde o
+  `streamlit run` é executado) e `st.set_page_config(layout="wide")`, com o título
+  "Supervisório Planta POO".
+
 ### 8.7. Alternativas avaliadas e não adotadas
 
 - **`st.cache_resource` para a conexão SQLite**: a conexão ficaria presa a uma pasta e a uma

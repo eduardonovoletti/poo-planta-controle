@@ -316,21 +316,34 @@ Implementação, por Fabio, na branch `projeto/03-supervisor` (criada a partir d
 | planta real + controlador contínuo (25 ciclos, as duas políticas) | todos os comandos aceitos (`ultimo_comando` = id, `erro_comando` nulo); proporcional estabiliza em 60 % e 39,8 °C |
 | `ETAPA_ATUAL` na branch `projeto/02-controle` | `02` |
 | `ETAPA_ATUAL` na branch `projeto/03-supervisor` | `03` |
-| `ETAPA_ATUAL` na `main` | `02` (PR #3 integrada em 07/12/2026, commit `9fab478`) |
+| `ETAPA_ATUAL` na `main` | `03` (PR #4 integrada em 07/12/2026, commit `d3c5f63`) |
 
 ### Pendências de processo
 
-- Revisão do Eduardo na PR #3 (etapa 02), integrada em 07/12/2026 antes da revisão.
-- Revisão cruzada das PRs #1 (etapa 00) e #2 (etapa 01) pelo segundo integrante.
-- Preencher no README os nomes e os usuários GitHub da dupla.
-- Rodar `make cobertura ETAPA=02` com o `.venv` (o `python3.14-venv` foi instalado no WSL em
-  07/12/2026).
-- Revisão do Eduardo na PR da etapa 03 (`projeto/03-supervisor`).
+- Feito em 07/12/2026: revisão do Eduardo registrada na PR #3 (comentário, porque ela já estava
+  integrada) e aprovação da PR #4 antes do merge (`d3c5f63`).
+- Feito em 07/12/2026: nomes e usuários GitHub da dupla no README (seção 9).
+- Pendente: revisão cruzada das PRs #1 (etapa 00) e #2 (etapa 01) pelo Fabio, e a dele na PR da etapa 04.
 
 ---
 
-## 8. Depois da etapa 03
+## 8. Etapa 04 — entrega (07/12/2026, branch `projeto/04-entrega`)
 
-- **Etapa 04 — entrega** (`projeto/04-entrega`): regressão completa e README final
-  (cenário, compilação, como executar os três processos, parâmetros, padrões, persistência,
-  divisão do trabalho e limitações).
+- README final no topo: cenário, dependências (C++ incluído), como executar os três processos,
+  parâmetros, contratos e recuperação, estratégias e padrões, testes, persistência, divisão de
+  trabalho, limitações e o fork de entrega.
+- `docs/DEMONSTRACAO.md`: roteiro de 10–12 minutos que cobre todos os itens da seção 10 do
+  enunciado, com as falhas provocadas pelos terminais.
+- Roteiro ensaiado numa pasta temporária: controlador avisando antes da planta existir, comando
+  confirmado no ciclo seguinte, expiração com o controlador parado, `NIVEL_ALTO` e descida do
+  nível com o proporcional na volta.
+- `ETAPA_ATUAL` continua `03`: a etapa 04 não traz requisito novo; a suíte cumulativa tem que
+  continuar passando. `make test ETAPA=03`: 68 testes, 12 executáveis C++ e 49 casos Python, OK.
+  `make cobertura ETAPA=03`: C++ 95,4 % das linhas, 99,2 % das funções e 52,0 % dos ramos;
+  Python autoral 98 %.
+- Ajustes de exibição pedidos pelo Eduardo depois de ver a tela rodando: tema escuro com
+  laranja, layout largo e o título "Supervisório Planta POO"; **hora local de Brasília**,
+  porque ele queria ver na tela o horário do relógio dele (o contrato continua em UTC); e a
+  confirmação do comando anterior na tela e no histórico, porque todos os comandos apareciam
+  como "pendente". Detalhes na ARQUITETURA, seção 8.6.1. Com os 7 testes novos,
+  `make test ETAPA=03` passa com 75 testes, 12 executáveis C++ e 56 casos Python.

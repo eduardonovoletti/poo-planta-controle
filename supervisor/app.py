@@ -4,7 +4,7 @@ A tela só lê telemetria.json e só escreve no seu histórico SQLite. Ela não 
 planta.json, não grava comandos e não recalcula a política de controle.
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 import sys
@@ -18,13 +18,17 @@ if str(RAIZ) not in sys.path:
 
 from supervisor.diagnostico import MonitorAquisicao  # noqa: E402
 from supervisor.historico import (  # noqa: E402
-    ARQUIVO_HISTORICO, COLUNAS, ErroHistorico, RepositorioHistorico, exportar_csv,
+    ARQUIVO_HISTORICO, COLUNAS, ErroHistorico, RepositorioHistorico, confirmacoes, exportar_csv,
 )
 from supervisor.telemetria import ErroTelemetria, LeitorTelemetria  # noqa: E402
 
 ARQUIVO_TELEMETRIA = "telemetria.json"
 INTERVALO_ATUALIZACAO_S = 1
 ULTIMOS_PADRAO = 300
+# O contrato guarda o instante em UTC; a tela só converte para mostrar ao operador.
+# Brasília é UTC−3 o ano todo (o horário de verão acabou em 2019), então um
+# deslocamento fixo basta e não depende da base de fusos do sistema.
+FUSO_EXIBICAO = timezone(timedelta(hours=-3), "Brasília")
 
 
 def mostrar_diagnostico(diagnostico):
@@ -39,9 +43,10 @@ def mostrar_aquisicao(telemetria, agora, monitor):
     colunas = st.columns(4)
     colunas[0].metric("Sessão", telemetria.sessao[:8])
     colunas[1].metric("Ciclo", telemetria.ciclo)
-    colunas[2].metric("Instante (UTC)", telemetria.timestamp.strftime("%H:%M:%S"))
+    colunas[2].metric("Hora local (Brasília)", telemetria.timestamp.astimezone(FUSO_EXIBICAO).strftime("%H:%M:%S"))
     colunas[3].metric("Idade", f"{telemetria.idade(agora):.1f} s")
-    st.caption(f"Sessão completa: `{telemetria.sessao}` · timestamp `{telemetria.timestamp.isoformat()}`")
+    st.caption(f"Sessão completa: `{telemetria.sessao}` · timestamp do contrato (UTC) "
+               f"`{telemetria.timestamp.isoformat()}`")
 
     st.subheader("Leituras")
     st.dataframe(pd.DataFrame(
@@ -74,6 +79,11 @@ def mostrar_atuacao(telemetria):
     elif confirmacao.estado == "expirado":
         st.warning(confirmacao.texto)
     else:
+        if confirmacao.estado == "aguardando" and telemetria.ultimo_comando > 0:
+            # No modo contínuo sai um comando por ciclo, então o mais novo sempre está
+            # aguardando; a confirmação que já chegou é a do comando anterior.
+            st.success(f"Planta confirmou o comando anterior, #{telemetria.ultimo_comando}. "
+                       "Cada comando é confirmado no ciclo seguinte.")
         st.info(confirmacao.texto)
     if telemetria.motivo_seguro not in (None, "sem_comando"):
         st.warning(f"Planta em estado seguro (atuadores zerados): `{telemetria.motivo_seguro}`")
@@ -142,6 +152,10 @@ def mostrar_historico(repositorio, sessao_atual):
                                       value=ULTIMOS_PADRAO, step=50, key="ultimos_historico")
     registros = repositorio.consultar(sessao=sessao, ultimos=int(ultimos))
     tabela = pd.DataFrame(registros, columns=COLUNAS)
+    # Na tabela, a situação gravada na emissão (sempre "pendente") dá lugar à confirmação
+    # calculada pelos ciclos seguintes. O CSV continua com as colunas gravadas no banco.
+    tabela = tabela.drop(columns="comando_situacao")
+    tabela.insert(tabela.columns.get_loc("comando_id") + 1, "confirmado", confirmacoes(registros))
     st.caption(f"{len(registros)} de {repositorio.contar(sessao)} aquisições registradas nesta sessão. "
                "Os snapshots guardam só o estado mais recente: ciclos podem faltar se a tela "
                "não estiver aberta ou atualizar mais devagar que a planta.")
@@ -194,8 +208,11 @@ def painel(dados: Path):
 
 
 def main():
+    # Precisa ser o primeiro comando do Streamlit no script. O layout largo usa a largura
+    # toda da janela, então os dois gráficos lado a lado ficam maiores.
+    st.set_page_config(page_title="Supervisório Planta POO", page_icon="🏭", layout="wide")
     dados = Path(os.environ.get("POO_DADOS", "dados"))
-    st.title("Supervisório da planta didática")
+    st.title("Supervisório Planta POO")
     st.caption(f"Diretório de integração: {dados}")
     automatico = st.toggle(f"Atualizar a cada {INTERVALO_ATUALIZACAO_S} s", value=True)
     # Cada atualização relê a telemetria e tenta registrar; a chave sessão/ciclo
