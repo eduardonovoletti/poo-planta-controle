@@ -74,7 +74,8 @@ make supervisor PYTHON=.venv/bin/python
   Isso aparece no T1.
 
 Aproveite a parada para encher o tanque à mão até disparar o alarme. O controlador está parado,
-então o `comando_planta.json` continua com um único escritor:
+então o `comando_planta.json` continua com um único escritor (exceção registrada no README,
+seção 5):
 
 ```bash
 # T4: repetir a cada ~4 s (cada comando vale 5 ciclos)

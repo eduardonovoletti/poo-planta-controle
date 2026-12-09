@@ -123,6 +123,13 @@ após 5 ciclos sem comando novo.
 | `dados/controlador_estado.json` | controlador | controlador (próxima execução) |
 | `dados/historico.sqlite3` | supervisório | supervisório |
 
+- **Exceção na demonstração:** o `tools/enviar_comando.py`, comissionador manual fornecido pelo
+  professor, também grava o `comando_planta.json`. Ele só é usado no passo 3 do
+  [roteiro da demonstração](docs/DEMONSTRACAO.md), com o controlador parado, para levar o nível
+  até o alarme. Assim, o arquivo continua com um escritor de cada vez. O comissionador não é um
+  comando de operador do projeto e não passa pela tela. Ele usa o id `ultimo_comando + 1`, e o
+  controlador, quando volta, emite `max(id salvo, ultimo_comando) + 1`, então a sequência de ids
+  continua crescente.
 - **Identidade de uma aquisição:** o par sessão + ciclo. O `timestamp` só mede a idade do dado.
 - **Gravação atômica:** cada escritor grava o JSON completo num arquivo temporário da mesma
   pasta e o renomeia por cima do destino. Um leitor nunca vê um arquivo pela metade.
