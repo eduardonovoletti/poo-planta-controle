@@ -368,3 +368,11 @@ Implementação, por Fabio, na branch `projeto/03-supervisor` (criada a partir d
   - Python: os 98 % da seção 8 eram a linha TOTAL do coverage.py, que soma a planta do
     professor (`planta/simulador.py`, com 30 dos 134 ramos). Só o `supervisor/` tem 427 de 429
     linhas e 101 de 104 ramos, ou 99 % juntando os dois.
+- **Exceção do comissionador (README, seção 5):** o `tools/enviar_comando.py` grava o
+  `comando_planta.json` no passo 3 do roteiro, só com o controlador parado. O roteiro já dizia
+  isso, e agora o README também explica essa exceção à tabela de escritor único.
+- **AI_LOG, linha 46:** as barras invertidas viraram crases.
+- **Relatório final** em `docs/RELATORIO.pdf`: artigo de 7 páginas nas normas da ABNT, gerado do
+  `docs/RELATORIO.html` pelo Edge sem janela (o comando está no início do HTML).
+- **Validação:** nenhum código, teste ou contrato mudou, e o `ETAPA_ATUAL` continua `03`.
+  `make test ETAPA=03` passou com 75 testes, 12 executáveis C++ e 56 casos Python.
