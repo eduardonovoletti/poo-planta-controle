@@ -340,10 +340,21 @@ Implementação, por Fabio, na branch `projeto/03-supervisor` (criada a partir d
 - `ETAPA_ATUAL` continua `03`: a etapa 04 não traz requisito novo; a suíte cumulativa tem que
   continuar passando. `make test ETAPA=03`: 68 testes, 12 executáveis C++ e 49 casos Python, OK.
   `make cobertura ETAPA=03`: C++ 95,4 % das linhas, 99,2 % das funções e 52,0 % dos ramos;
-  Python autoral 98 %.
+  Python autoral 98 % (números corrigidos na seção 9).
 - Ajustes de exibição pedidos pelo Eduardo depois de ver a tela rodando: tema escuro com
   laranja, layout largo e o título "Supervisório Planta POO"; **hora local de Brasília**,
   porque ele queria ver na tela o horário do relógio dele (o contrato continua em UTC); e a
   confirmação do comando anterior na tela e no histórico, porque todos os comandos apareciam
   como "pendente". Detalhes na ARQUITETURA, seção 8.6.1. Com os 7 testes novos,
   `make test ETAPA=03` passa com 75 testes, 12 executáveis C++ e 56 casos Python.
+
+---
+
+## 9. Revisão e ajustes finais (08/12/2026, branch `projeto/04-entrega`)
+
+- **Cobertura corrigida no README (seção 7)**, medida em 08/12/2026 no commit `c26422b`. A CI
+  mede os mesmos números:
+  - C++: 95,2 % das linhas (654 de 687), e não 95,4 %; 99,2 % das funções; 52,0 % dos ramos.
+  - Python: os 98 % da seção 8 eram a linha TOTAL do coverage.py, que soma a planta do
+    professor (`planta/simulador.py`, com 30 dos 134 ramos). Só o `supervisor/` tem 427 de 429
+    linhas e 101 de 104 ramos, ou 99 % juntando os dois.

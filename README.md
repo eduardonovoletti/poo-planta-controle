@@ -239,12 +239,18 @@ make cobertura ETAPA=03 PYTHON=.venv/bin/python   # relatórios em build/relator
   (`tests/cpp/autorais_*.cpp`) e 56 casos autorais Python (`tests/autorais_*.py`).
 - `make cobertura` gera `build/relatorios/cpp/index.html` e `build/relatorios/python/index.html`.
 
-**Análise da cobertura** (07/12/2026, branch `projeto/04-entrega`):
+**Análise da cobertura** (08/12/2026, commit `c26422b`; a CI mede os mesmos números):
 
 | Parte | Linhas | Ramos | Lacunas e por quê |
 |---|---|---|---|
-| Python autoral (`supervisor/`) | 98 % (linhas e ramos juntos, como o coverage.py calcula) | 3 ramos parciais em 134 | `app.py` linha 17 (`sys.path.insert`: os testes já põem a raiz no caminho) e o ramo falso de `if __name__ == "__main__"`; `telemetria.py` linha 89 (`KeyError` de `Telemetria.leitura`, inalcançável porque o leitor exige um nível e uma temperatura) |
-| C++ autoral (`controlador/`, sem `vendor/`) | 95,4 % | 52,0 % | `main.cpp` com 57 %: o Makefile não liga o `main` aos testes autorais; o modo contínuo e o `--ajuda` foram conferidos à mão com a planta real (matriz abaixo). `telemetria.cpp` com 87,5 %: as linhas "faltando" (35, 40, 42 e 48) são continuações das listas de inicialização do JSON, que o gcov atribui à primeira linha; os testes conferem todos os campos publicados |
+| Python autoral (`supervisor/`) | 99,5 % (427 de 429) | 97,1 % (101 de 104; 3 ramos parciais) | `app.py` linha 17 (`sys.path.insert`: os testes já põem a raiz no caminho) e o ramo falso de `if __name__ == "__main__"`; `telemetria.py` linha 89 (`KeyError` de `Telemetria.leitura`, inalcançável porque o leitor exige um nível e uma temperatura) |
+| C++ autoral (`controlador/`, sem `vendor/`) | 95,2 % (654 de 687) | 52,0 % (1.088 de 2.092) | `main.cpp` com 57 %: o Makefile não liga o `main` aos testes autorais; o modo contínuo e o `--ajuda` foram conferidos à mão com a planta real (matriz abaixo). `telemetria.cpp` com 87,5 %: as linhas "faltando" (35, 40, 42 e 48) são continuações das listas de inicialização do JSON, que o gcov atribui à primeira linha; os testes conferem todos os campos publicados |
+
+O relatório do coverage.py também lista a planta do professor (`planta/simulador.py`), e a linha
+TOTAL dele (98 %, com 134 ramos) soma a planta ao nosso código. A planta não conta como evidência
+do código autoral (seção 8 do enunciado), por isso a tabela traz só o `supervisor/`. Juntando
+linhas e ramos, como o coverage.py calcula o percentual de cada arquivo, o `supervisor/` fica
+em 99 %.
 
 Muitos dos ramos C++ não cobertos são ramos de exceção que o compilador gera (por exemplo,
 falha de alocação ao montar `std::string`), e não decisões do nosso código. Cobertura mostra o
