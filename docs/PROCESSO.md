@@ -372,7 +372,9 @@ Implementação, por Fabio, na branch `projeto/03-supervisor` (criada a partir d
   `comando_planta.json` no passo 3 do roteiro, só com o controlador parado. O roteiro já dizia
   isso, e agora o README também explica essa exceção à tabela de escritor único.
 - **AI_LOG, linha 46:** as barras invertidas viraram crases.
-- **Relatório final** em `docs/RELATORIO.pdf`: artigo de 7 páginas nas normas da ABNT, gerado do
-  `docs/RELATORIO.html` pelo Edge sem janela (o comando está no início do HTML).
+- **Relatório final** em `docs/RELATORIO.pdf`: artigo de 9 páginas nas normas da ABNT, com sumário
+  e seções numeradas, impresso pelo Chrome sem janela a partir de um HTML que fica fora do
+  repositório. A primeira versão, de 7 páginas, entrou com a PR #6 junto com o HTML que a gerava
+  (`docs/RELATORIO.html`). A PR seguinte trocou o PDF pela versão final e removeu esse HTML.
 - **Validação:** nenhum código, teste ou contrato mudou, e o `ETAPA_ATUAL` continua `03`.
   `make test ETAPA=03` passou com 75 testes, 12 executáveis C++ e 56 casos Python.

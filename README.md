@@ -15,7 +15,7 @@ branch `main`. O guia original do professor continua mais abaixo, a partir de "S
 | [docs/CONTRATO.md](docs/CONTRATO.md) | contrato dos arquivos JSON (fornecido pelo professor) |
 | [docs/DEMONSTRACAO.md](docs/DEMONSTRACAO.md) | roteiro da demonstração de 10–12 minutos |
 | [docs/PROCESSO.md](docs/PROCESSO.md) | como o trabalho foi feito: rotina de cada etapa e linha do tempo |
-| [docs/RELATORIO.pdf](docs/RELATORIO.pdf) | relatório final em formato de artigo (ABNT): principais decisões e resultados; o texto-fonte é o [docs/RELATORIO.html](docs/RELATORIO.html) |
+| [docs/RELATORIO.pdf](docs/RELATORIO.pdf) | relatório final em formato de artigo (ABNT), com sumário: principais decisões e resultados |
 | [AI_LOG.md](AI_LOG.md) | registro de uso de IA |
 
 ## 1. Cenário
