@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<!--
+  Fonte do docs/RELATORIO.pdf (artigo nas normas da ABNT). Para gerar o PDF de novo, no
+  PowerShell, na raiz do repositório:
+
+  & "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --inprivate `
+    --disable-sync --no-first-run --user-data-dir="$env:TEMP\edge-relatorio" `
+    --no-pdf-header-footer --print-to-pdf="$PWD\docs\RELATORIO.pdf" "$PWD\docs\RELATORIO.html"
+
+  Outra forma: abrir este arquivo no Edge ou no Chrome e imprimir em PDF, sem cabeçalhos e
+  rodapés. As margens e a numeração das páginas vêm da regra @page abaixo.
+-->
+<title>Controle de uma planta simulada com orientação a objetos</title>
+<style>
+  @page {
+    size: A4;
+    margin: 3cm 2cm 2cm 3cm;
+    @top-right {
+      content: counter(page);
+      font-family: "Times New Roman", Times, serif;
+      font-size: 10pt;
+      vertical-align: top;
+      padding-top: 1.55cm;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 12pt;
+    line-height: 1.5;
+    color: #000;
+    margin: 0;
+  }
+  p { margin: 0; text-align: justify; text-indent: 1.25cm; hyphens: auto; }
+  i { font-style: italic; }
+  code { font-family: "Courier New", Courier, monospace; font-size: 10.5pt; }
+  .url { white-space: nowrap; }
+
+  .titulo { text-align: center; font-weight: bold; text-transform: uppercase; margin: 0 0 18pt; text-indent: 0; }
+  .autores { text-align: right; margin: 0; text-indent: 0; }
+  .vinculo { text-align: right; font-size: 10pt; line-height: 1; margin: 4pt 0 18pt; text-indent: 0; }
+
+  .resumo-titulo { text-align: center; font-weight: bold; text-transform: uppercase; margin: 18pt 0 12pt; text-indent: 0; }
+  .resumo { line-height: 1; text-indent: 0; }
+  .chaves { line-height: 1; text-indent: 0; margin-top: 12pt; }
+
+  h2 {
+    font-size: 12pt; font-weight: bold; text-transform: uppercase;
+    margin: 18pt 0 18pt; text-align: left; break-after: avoid;
+  }
+  h3 {
+    font-size: 12pt; font-weight: bold; text-transform: none;
+    margin: 18pt 0 18pt; text-align: left; break-after: avoid;
+  }
+  h2.sem-numero { text-align: center; }
+
+  /* Ilustrações e tabelas: identificação acima, fonte abaixo, tamanho menor */
+  .ilustracao { margin: 12pt 0 12pt; break-inside: avoid; }
+  .legenda { font-size: 10pt; line-height: 1; text-align: center; margin: 0 0 4pt; text-indent: 0; }
+  .fonte { font-size: 10pt; line-height: 1; text-align: left; margin: 4pt 0 0; text-indent: 0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 10pt; line-height: 1.15; }
+  th, td { padding: 3pt 5pt; vertical-align: top; text-align: left; }
+  th { font-weight: bold; }
+
+  /* Tabela (dados numéricos, IBGE): só traços horizontais no topo, sob o cabeçalho e no fim */
+  table.tabela { border-top: 1.2px solid #000; border-bottom: 1.2px solid #000; }
+  table.tabela th { border-bottom: 0.8px solid #000; }
+  table.tabela td.num, table.tabela th.num { text-align: right; }
+
+  /* Quadro (informação textual): bordas fechadas */
+  table.quadro, table.quadro th, table.quadro td { border: 0.8px solid #000; }
+  table.quadro td { text-align: left; }
+
+  tr { break-inside: avoid; }
+
+  ol.alineas { list-style: none; counter-reset: alinea; margin: 0; padding-left: 1.25cm; }
+  ol.alineas li { counter-increment: alinea; text-align: justify; padding-left: 0.6cm; text-indent: -0.6cm; }
+  ol.alineas li::before { content: counter(alinea, lower-alpha) ") "; }
+
+  .referencias p { text-indent: 0; text-align: left; line-height: 1; margin: 0 0 12pt; }
+  .quebra { break-before: page; }
+</style>
+</head>
+<body>
+
+<p class="titulo">Controle de uma planta simulada com orientação a objetos: decisões de projeto e evidências de resultado</p>
+
+<p class="autores">Eduardo Novoletti</p>
+<p class="autores">Fabio Celio II</p>
+<p class="vinculo">Disciplina de Programação Orientada a Objetos, 2026/2. Docente: Rafael Emerick.</p>
+
+<p class="resumo-titulo">Resumo</p>
+<p class="resumo">Este artigo apresenta as principais decisões de projeto e os resultados obtidos no projeto final da disciplina de Programação Orientada a Objetos, que integra uma planta simulada, um controlador desenvolvido em C++ e um supervisório desenvolvido em Python com a biblioteca Streamlit. Os três programas executam em processos separados e trocam dados por arquivos JSON locais, cada um com um único escritor. O controlador valida as aquisições, aplica uma de duas políticas de controle intercambiáveis, emite comandos identificados e publica a telemetria com os alarmes. O supervisório valida a telemetria, apresenta as leituras e a confirmação dos comandos e mantém em SQLite um histórico sem registros duplicados. A modelagem emprega os padrões <i>Strategy</i>, <i>Command</i> e <i>Repository</i>, objetos de valor imutáveis e gravação atômica de arquivos. A versão final atende aos dez requisitos obrigatórios do enunciado. A suíte automatizada executa 75 casos de teste em Python, dos quais 56 são autorais, e 12 executáveis de testes autorais em C++, todos aprovados. A cobertura do código autoral atinge 95,2&nbsp;% das linhas em C++ e cerca de 99&nbsp;% em Python, e as lacunas restantes estão justificadas. Conclui-se que a identificação das aquisições pelo par sessão e ciclo, a validação estrita do contrato e a separação de responsabilidades entre os componentes permitiram testar cada regra isoladamente e restabelecer a comunicação após falhas sem reiniciar os processos.</p>
+<p class="chaves"><b>Palavras-chave:</b> programação orientada a objetos; padrões de projeto; controle de processos; sistema supervisório; testes de software.</p>
+
+<h2>1 Introdução</h2>
+<p>O projeto final da disciplina de Programação Orientada a Objetos propõe a integração de três responsabilidades em programas independentes. Uma planta simula um processo físico, um controlador adquire as medições e decide a atuação, e um supervisório apresenta ao operador o que aconteceu (Emerick, 2026a). A planta é fornecida pelo docente em um repositório público (Emerick, 2026b). Cabe à equipe desenvolver o controlador em C++ e o supervisório em Python, com modelagem orientada a objetos, padrões de projeto, testes automatizados e tratamento de erros.</p>
+<p>O trabalho foi desenvolvido em dupla, em cinco incrementos integrados por <i>pull requests</i> ao repositório de entrega. Eduardo Novoletti conduziu as etapas de ambiente e arquitetura, de aquisição e telemetria em C++ e de entrega final. Fabio Celio II conduziu as etapas de controle e de supervisório. Cada integrante revisou o código do outro nas <i>pull requests</i>. O código-fonte da versão final está disponível no endereço <span class="url">https://github.com/eduardonovoletti/poo-planta-controle</span>.</p>
+<p>Este artigo registra as decisões de projeto que mais influenciaram o resultado e as evidências obtidas na versão final. A seção 2 descreve o cenário e a arquitetura. A seção 3 apresenta as decisões de modelagem, de tratamento de falhas e de persistência. A seção 4 reúne os resultados dos testes e da cobertura, e a seção 5 traz as considerações finais e as limitações do trabalho.</p>
+
+<h2>2 Cenário e arquitetura</h2>
+
+<h3>2.1 Cenário</h3>
+<p>A equipe adotou o cenário sugerido no enunciado, um tanque com nível e temperatura, sem alterar o simulador. A bomba enche o tanque, o consumo retira líquido a cada ciclo, o aquecedor eleva a temperatura e o líquido perde calor para o ambiente. Os parâmetros de controle foram obtidos das equações do próprio simulador. A bomba repõe exatamente o consumo quando opera a 33,3&nbsp;%, o aquecedor mantém o líquido a 40&nbsp;°C quando opera a 53,3&nbsp;%, e a temperatura máxima alcançável é de 57,5&nbsp;°C. Com base nesses valores, definiram-se os alvos e as faixas de operação apresentados na Tabela 1, e nenhum alvo ou limite de alarme foi posicionado acima da temperatura máxima.</p>
+
+<div class="ilustracao">
+  <p class="legenda">Tabela 1 – Grandezas, alvos e faixas de operação</p>
+  <table class="tabela">
+    <tr><th>Grandeza</th><th>Identificação</th><th>Unidade</th><th class="num">Alvo</th><th>Faixa de operação</th><th>Atuador (faixa)</th></tr>
+    <tr><td>Nível</td><td>LT-01</td><td>%</td><td class="num">60</td><td>55 a 65</td><td>Bomba (0 a 100&nbsp;%)</td></tr>
+    <tr><td>Temperatura</td><td>TT-01</td><td>°C</td><td class="num">40</td><td>38 a 42</td><td>Aquecedor (0 a 100&nbsp;%)</td></tr>
+  </table>
+  <p class="fonte">Fonte: Elaborada pelos autores (2026).</p>
+</div>
+
+<p>O controlador calcula três alarmes com limites inclusivos. O alarme de nível baixo ocorre com o nível igual ou inferior a 20&nbsp;%, o de nível alto com o nível igual ou superior a 90&nbsp;% e o de temperatura alta com a temperatura igual ou superior a 50&nbsp;°C. Os dois primeiros têm severidade crítica, e o terceiro tem severidade de aviso. O supervisório calcula dois diagnósticos de aquisição. A aquisição é considerada indisponível quando não há telemetria válida e obsoleta quando a telemetria tem mais de 3&nbsp;s.</p>
+
+<h3>2.2 Arquitetura</h3>
+<p>A Figura 1 apresenta os três processos e os arquivos que os ligam. Cada arquivo tem um único escritor e é publicado de forma atômica. O controlador lê o arquivo <code>planta.json</code>, grava o comando em <code>comando_planta.json</code> e publica a telemetria em <code>telemetria.json</code>. O supervisório lê somente a telemetria. Ele não lê o arquivo da planta, não grava comandos e não recalcula a política de controle, conforme a divisão de responsabilidades definida no enunciado (Emerick, 2026a). O controlador guarda o estado entre execuções em <code>controlador_estado.json</code>, e o supervisório guarda o histórico em um banco SQLite (SQLite, 2026).</p>
+
+<div class="ilustracao">
+  <p class="legenda">Figura 1 – Processos e arquivos de integração</p>
+  <svg viewBox="0 0 640 165" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Times New Roman, Times, serif" font-size="13">
+    <defs>
+      <marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+      </marker>
+    </defs>
+    <rect x="6" y="22" width="150" height="62" fill="#fff" stroke="#000"/>
+    <text x="81" y="48" text-anchor="middle" font-weight="bold">Planta</text>
+    <text x="81" y="68" text-anchor="middle" font-size="12">Python (fornecida)</text>
+
+    <rect x="245" y="22" width="150" height="62" fill="#fff" stroke="#000"/>
+    <text x="320" y="48" text-anchor="middle" font-weight="bold">Controlador</text>
+    <text x="320" y="68" text-anchor="middle" font-size="12">C++17</text>
+
+    <rect x="484" y="22" width="150" height="62" fill="#fff" stroke="#000"/>
+    <text x="559" y="48" text-anchor="middle" font-weight="bold">Supervisório</text>
+    <text x="559" y="68" text-anchor="middle" font-size="12">Python e Streamlit</text>
+
+    <line x1="158" y1="46" x2="242" y2="46" stroke="#000" stroke-width="1.3" marker-end="url(#seta)"/>
+    <text x="200" y="38" text-anchor="middle" font-size="11.5">planta.json</text>
+    <line x1="397" y1="46" x2="481" y2="46" stroke="#000" stroke-width="1.3" marker-end="url(#seta)"/>
+    <text x="439" y="38" text-anchor="middle" font-size="11.5">telemetria.json</text>
+
+    <path d="M320,86 L320,110 L81,110 L81,89" fill="none" stroke="#000" stroke-width="1.3" marker-end="url(#seta)"/>
+    <text x="200" y="104" text-anchor="middle" font-size="11.5">comando_planta.json</text>
+
+    <line x1="320" y1="110" x2="320" y2="132" stroke="#000" stroke-width="0.8" stroke-dasharray="3,2"/>
+    <text x="320" y="148" text-anchor="middle" font-size="11.5">controlador_estado.json</text>
+    <line x1="559" y1="86" x2="559" y2="132" stroke="#000" stroke-width="0.8" stroke-dasharray="3,2"/>
+    <text x="559" y="148" text-anchor="middle" font-size="11.5">historico.sqlite3</text>
+  </svg>
+  <p class="fonte">Fonte: Elaborada pelos autores (2026).</p>
+</div>
+
+<h2>3 Decisões de projeto</h2>
+
+<h3>3.1 Modelagem e padrões de projeto</h3>
+<p>A política de controle foi modelada com o padrão <i>Strategy</i> (Gamma <i>et al.</i>, 2000). A interface <code>PoliticaControle</code> declara a decisão de atuação, e duas classes a implementam. A política liga-desliga com histerese leva o atuador a 100&nbsp;% abaixo da faixa de operação e a 0&nbsp;% acima dela, e mantém a última decisão dentro da faixa. A política proporcional soma à atuação de equilíbrio um ganho de 10 pontos percentuais por unidade de erro e limita o resultado ao intervalo de 0 a 100&nbsp;%. As duas estratégias produzem decisões diferentes para a mesma entrada. Com o nível em 58&nbsp;% e a bomba ligada, a primeira mantém a bomba em 100&nbsp;% e a segunda solicita 53,3&nbsp;%. A política em uso é escolhida na linha de comando, sem alteração na classe <code>Controlador</code>.</p>
+<p>Cada solicitação de atuação foi modelada com o padrão <i>Command</i>. A classe <code>ComandoAtuacao</code> registra o identificador, os percentuais solicitados e a situação do comando. O comando passa de pendente a confirmado quando a planta publica o identificador aceito e passa a expirado quando a planta não o aceita em cinco ciclos ou o descarta por falta de renovação. O próximo identificador é o maior valor entre o último identificador salvo e o último comando aceito pela planta, acrescido de um. Essa regra mantém a sequência crescente mesmo quando o arquivo de estado se perde.</p>
+<p>O padrão <i>Repository</i> (Fowler, 2006) isola a persistência em dois pontos. No controlador, a classe <code>RepositorioEstado</code> guarda o último ciclo processado, o último comando e a memória da política, o que impede que a releitura de um mesmo ciclo gere novo comando entre execuções independentes. No supervisório, a classe <code>RepositorioHistorico</code> encapsula as consultas ao SQLite e permite testar o histórico sem abrir a interface.</p>
+<p>As classes <code>Medicao</code>, <code>Atuacao</code> e <code>Aquisicao</code> são objetos de valor imutáveis que verificam suas invariantes no construtor. Dessa forma, nenhum objeto inválido chega a ser criado. O controlador interpreta os arquivos com a biblioteca nlohmann/json (Lohmann, 2023), incluída no repositório. O padrão <i>Observer</i> foi avaliado para os alarmes e descartado, porque a telemetria é a única consumidora deles. Também se descartou uma hierarquia de classes de sensores, já que as duas grandezas diferem apenas nos dados.</p>
+
+<h3>3.2 Contrato e tratamento de falhas</h3>
+<p>O Quadro 1 reúne as decisões tomadas sobre o contrato dos arquivos e o tratamento de falhas, com a justificativa de cada uma.</p>
+
+<div class="ilustracao">
+  <p class="legenda">Quadro 1 – Decisões sobre o contrato e o tratamento de falhas</p>
+  <table class="quadro">
+    <tr><th style="width:46%">Decisão</th><th>Justificativa</th></tr>
+    <tr><td>Identificar a aquisição pelo par sessão e ciclo e usar o instante registrado apenas para medir a idade do dado.</td>
+        <td>Vários ciclos podem ocorrer no mesmo segundo, e o reinício da planta troca a sessão.</td></tr>
+    <tr><td>Validar o JSON de forma estrita, com campos exatos e tipos conferidos.</td>
+        <td>Uma leitura inválida não se converte em medição, e a última telemetria válida permanece no disco.</td></tr>
+    <tr><td>Gravar por arquivo temporário seguido de renomeação, na ordem telemetria, comando e estado.</td>
+        <td>Nenhum leitor encontra arquivo incompleto, e uma falha de gravação leva à repetição do ciclo com o mesmo identificador.</td></tr>
+    <tr><td>Publicar a telemetria de aquisição com mais de 3&nbsp;s sem emitir comando.</td>
+        <td>O controlador não atua sobre dado antigo, e o aviso surge antes de a planta zerar os atuadores, o que ocorre após cinco ciclos sem comando.</td></tr>
+    <tr><td>Calcular os diagnósticos de aquisição no supervisório.</td>
+        <td>Com o arquivo da planta inválido, o contrato proíbe gravar telemetria. O aviso, portanto, não pode chegar pela lista de alarmes.</td></tr>
+    <tr><td>Acrescentar o campo <code>comando_solicitado</code> à telemetria.</td>
+        <td>O supervisório precisa exibir a confirmação do comando e lê somente a telemetria.</td></tr>
+    <tr><td>Adotar limites de alarme inclusivos e descartar o alarme de temperatura baixa.</td>
+        <td>O valor no limite já representa risco. Um alarme abaixo de 30&nbsp;°C dispararia em toda partida da planta, que inicia a 25&nbsp;°C.</td></tr>
+  </table>
+  <p class="fonte">Fonte: Elaborado pelos autores (2026).</p>
+</div>
+
+<h3>3.3 Supervisório e persistência</h3>
+<p>O histórico usa o par sessão e ciclo como chave primária e insere os registros com o comando <code>INSERT OR IGNORE</code>. A deduplicação fica a cargo do próprio banco e vale também entre reinícios da interface, o que impede linhas repetidas quando a tela se atualiza a cada segundo. A exportação em CSV contém exatamente os registros da consulta exibida.</p>
+<p>Os gráficos eram inicialmente gerados com a função <code>st.line_chart</code> da biblioteca Streamlit (Streamlit, 2026). A medição de desempenho mostrou que a validação interna do gráfico consumia 0,72&nbsp;s de cada atualização de 0,8&nbsp;s, valor próximo do intervalo de 1&nbsp;s. A substituição por uma especificação Vega-Lite escrita diretamente reduziu o tempo de atualização para 0,06&nbsp;s. A tela exibe o horário de Brasília, enquanto o contrato e o banco permanecem em UTC.</p>
+
+<h2>4 Resultados</h2>
+<p>Os resultados foram medidos em 8 de dezembro de 2026, em uma cópia limpa da versão final, correspondente ao <i>commit</i> c26422b, com os comandos <code>make test ETAPA=03</code> e <code>make cobertura ETAPA=03</code>. A Tabela 2 resume os testes e a cobertura do código autoral.</p>
+
+<div class="ilustracao">
+  <p class="legenda">Tabela 2 – Testes e cobertura da versão final</p>
+  <table class="tabela">
+    <tr><th>Indicador</th><th class="num">Resultado</th></tr>
+    <tr><td>Casos de teste em Python executados</td><td class="num">75</td></tr>
+    <tr><td>Casos autorais em Python</td><td class="num">56</td></tr>
+    <tr><td>Casos fornecidos pelo docente</td><td class="num">19</td></tr>
+    <tr><td>Executáveis de testes autorais em C++</td><td class="num">12</td></tr>
+    <tr><td>Testes com falha</td><td class="num">0</td></tr>
+    <tr><td>Cobertura de linhas do C++ autoral</td><td class="num">95,2&nbsp;% (654 de 687)</td></tr>
+    <tr><td>Cobertura de funções do C++ autoral</td><td class="num">99,2&nbsp;% (118 de 119)</td></tr>
+    <tr><td>Cobertura de ramos do C++ autoral</td><td class="num">52,0&nbsp;% (1.088 de 2.092)</td></tr>
+    <tr><td>Cobertura do Python autoral, linhas e ramos</td><td class="num">99&nbsp;%</td></tr>
+  </table>
+  <p class="fonte">Fonte: Elaborada pelos autores (2026).</p>
+</div>
+
+<p>A cobertura do Python foi calculada apenas sobre o diretório <code>supervisor/</code>, sem o código da planta fornecida. Nesse diretório, duas linhas e três ramos não foram executados. As duas linhas são inalcançáveis nos testes, uma por ajustar um caminho de importação que o ambiente de teste já ajusta e outra por tratar um caso que o leitor de telemetria impede. Os ramos não cobertos em C++ correspondem, em grande parte, a ramos de exceção gerados pelo compilador. O arquivo <code>main.cpp</code> não é ligado aos testes autorais pelo <code>Makefile</code> do projeto, e seus caminhos, como o modo contínuo e a opção de ajuda, foram verificados manualmente com a planta em execução. Como a cobertura mede a execução do código e não a correção do resultado, cada teste também foi conferido com a introdução proposital de um defeito, procedimento registrado no arquivo de uso de inteligência artificial do repositório.</p>
+<p>O Quadro 2 relaciona os requisitos obrigatórios do enunciado às evidências encontradas na versão final.</p>
+
+<div class="ilustracao">
+  <p class="legenda">Quadro 2 – Requisitos obrigatórios e evidências</p>
+  <table class="quadro">
+    <tr><th style="width:36%">Requisito</th><th>Evidência na versão final</th></tr>
+    <tr><td>1 Processos separados</td><td>Planta, controlador e supervisório executam em processos distintos e se comunicam por arquivos JSON.</td></tr>
+    <tr><td>2 Duas grandezas e dois atuadores</td><td>Nível e temperatura são adquiridos; bomba e aquecedor são representados.</td></tr>
+    <tr><td>3 Interface de política e duas estratégias</td><td>A interface <code>PoliticaControle</code> tem as políticas liga-desliga e proporcional, testadas com entradas conhecidas.</td></tr>
+    <tr><td>4 Dois padrões de projeto</td><td>Foram aplicados os padrões <i>Strategy</i>, <i>Command</i> e <i>Repository</i>.</td></tr>
+    <tr><td>5 Leitura, validação, comando, telemetria e confirmação</td><td>A planta confirma cada comando no ciclo seguinte, e a tela exibe a confirmação.</td></tr>
+    <tr><td>6 Tratamento de falhas</td><td>Arquivo ausente, JSON inválido, unidade ou tipo incompatível, repetição de ciclo, reinício da planta e dado antigo têm testes autorais.</td></tr>
+    <tr><td>7 Alarmes e diagnóstico de aquisição</td><td>Três alarmes têm a fronteira testada em 19,9&nbsp;%, 20,0&nbsp;% e 20,1&nbsp;% e equivalentes; os diagnósticos de aquisição são exibidos na tela.</td></tr>
+    <tr><td>8 Supervisório</td><td>A tela mostra leituras, unidades, atuação observada e solicitada, confirmação, alarmes, idade da aquisição e gráficos das duas grandezas.</td></tr>
+    <tr><td>9 Histórico e exportação</td><td>O histórico em SQLite é deduplicado por sessão e ciclo, e a exportação CSV reproduz a consulta exibida.</td></tr>
+    <tr><td>10 Testes e documentação</td><td>Os testes estão integrados ao <code>make test</code>, e o repositório contém relatórios de cobertura, diagramas UML, README, registro de uso de inteligência artificial e histórico de contribuição.</td></tr>
+  </table>
+  <p class="fonte">Fonte: Elaborado pelos autores (2026).</p>
+</div>
+
+<p>A integração contínua aprovou o último <i>commit</i> de cada etapa e o <i>commit</i> final. A demonstração foi ensaiada com a planta em execução e reproduziu a confirmação de um comando no ciclo seguinte, a expiração do comando com o controlador parado, o alarme de nível alto e a recuperação da comunicação com a política proporcional, sem reiniciar a planta nem a tela. A preservação do histórico após o reinício da interface é verificada por teste automatizado.</p>
+
+<h2>5 Considerações finais</h2>
+<p>O projeto atendeu aos dez requisitos da versão obrigatória. As decisões com maior efeito sobre o resultado foram a identificação das aquisições pelo par sessão e ciclo, a validação estrita do contrato e a separação de responsabilidades entre os três componentes. Essas escolhas permitiram testar cada regra sem abrir a interface e restabelecer a comunicação após falhas sem reiniciar os processos.</p>
+<p>O trabalho apresenta as seguintes limitações:</p>
+<ol class="alineas">
+  <li>a dinâmica da planta é didática e não tem calibração física;</li>
+  <li>os arquivos guardam apenas o estado mais recente, de modo que o histórico pode perder ciclos e só cresce com a tela aberta;</li>
+  <li>a idade do dado depende do relógio local, o que exige executar os três processos na mesma máquina;</li>
+  <li>a gravação atômica não sincroniza o arquivo com o disco e, portanto, não protege contra queda de energia;</li>
+  <li>os parâmetros das políticas são fixos no código, e a extensão por TCP não foi implementada.</li>
+</ol>
+<p>Como continuidade, sugere-se implementar a comunicação por TCP prevista no enunciado e permitir a configuração dos parâmetros das políticas sem recompilação do controlador.</p>
+
+<div class="referencias">
+  <h2 class="sem-numero">Referências</h2>
+  <p>EMERICK, Rafael. <b>Projeto final</b>: planta, controlador e supervisório. [<i>S. l.</i>: <i>s. n.</i>], 2026a. Enunciado da disciplina de Programação Orientada a Objetos.</p>
+  <p>EMERICK, Rafael. <b>poo-planta-controle</b>. [<i>S. l.</i>]: GitHub, 2026b. Disponível em: https://github.com/rafaelrezo/poo-planta-controle. Acesso em: 8 dez. 2026.</p>
+  <p>FOWLER, Martin. <b>Padrões de arquitetura de aplicações corporativas</b>. Porto Alegre: Bookman, 2006.</p>
+  <p>GAMMA, Erich <i>et al.</i> <b>Padrões de projeto</b>: soluções reutilizáveis de software orientado a objetos. Porto Alegre: Bookman, 2000.</p>
+  <p>LOHMANN, Niels. <b>JSON for Modern C++</b>. Versão 3.11.3. [<i>S. l.</i>]: GitHub, 2023. Disponível em: https://github.com/nlohmann/json. Acesso em: 8 dez. 2026.</p>
+  <p>SQLITE. <b>SQLite documentation</b>. [<i>S. l.</i>], 2026. Disponível em: https://www.sqlite.org/docs.html. Acesso em: 8 dez. 2026.</p>
+  <p>STREAMLIT. <b>Streamlit documentation</b>. [<i>S. l.</i>], 2026. Disponível em: https://docs.streamlit.io. Acesso em: 8 dez. 2026.</p>
+</div>
+
+</body>
+</html>
