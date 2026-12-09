@@ -323,7 +323,8 @@ Implementação, por Fabio, na branch `projeto/03-supervisor` (criada a partir d
 - Feito em 07/12/2026: revisão do Eduardo registrada na PR #3 (comentário, porque ela já estava
   integrada) e aprovação da PR #4 antes do merge (`d3c5f63`).
 - Feito em 07/12/2026: nomes e usuários GitHub da dupla no README (seção 9).
-- Pendente: revisão cruzada das PRs #1 (etapa 00) e #2 (etapa 01) pelo Fabio, e a dele na PR da etapa 04.
+- Feito em 08/12/2026: revisão do Fabio nas PRs #1 (etapa 00), #2 (etapa 01) e #5 (etapa 04),
+  como comentário, porque as três já estavam integradas (seção 9).
 
 ---
 
@@ -352,6 +353,15 @@ Implementação, por Fabio, na branch `projeto/03-supervisor` (criada a partir d
 
 ## 9. Revisão e ajustes finais (08/12/2026, branch `projeto/04-entrega`)
 
+- **Revisão cruzada das etapas do Eduardo**, pelo Fabio, feita contra o enunciado, com
+  `make test ETAPA=03` e `make cobertura ETAPA=03` numa cópia limpa da `main`. Como as três PRs
+  já estavam integradas, a revisão foi publicada como comentário, no mesmo formato da revisão do
+  Eduardo na #3: [PR #1](https://github.com/eduardonovoletti/poo-planta-controle/pull/1#issuecomment-7524304023),
+  [PR #2](https://github.com/eduardonovoletti/poo-planta-controle/pull/2#issuecomment-7524304896) e
+  [PR #5](https://github.com/eduardonovoletti/poo-planta-controle/pull/5#issuecomment-7524305802).
+  A revisão da #5 apontou os ajustes abaixo, que não bloqueavam a entrega.
+- **Divisão de trabalho completa no README (seção 9):** a passagem da etapa 02 e os ajustes da
+  tela, do Eduardo; a revisão das PRs #1, #2 e #5, estes ajustes e o relatório, do Fabio.
 - **Cobertura corrigida no README (seção 7)**, medida em 08/12/2026 no commit `c26422b`. A CI
   mede os mesmos números:
   - C++: 95,2 % das linhas (654 de 687), e não 95,4 %; 99,2 % das funções; 52,0 % dos ramos.

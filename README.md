@@ -273,12 +273,14 @@ consultados. O controlador guarda em `controlador_estado.json` só o necessário
 
 | Integrante | GitHub | O que fez |
 |---|---|---|
-| Eduardo | `eduardonovoletti` | etapa 00 (ambiente, cenário, arquitetura e UML, [PR #1](https://github.com/eduardonovoletti/poo-planta-controle/pull/1)); etapa 01 (aquisição, gravação atômica, telemetria e CLI em C++, [PR #2](https://github.com/eduardonovoletti/poo-planta-controle/pull/2)); revisão das PRs #3 e #4; etapa 04 (README final e demonstração) |
-| Fabio | `fabiosegundo-wq` | etapa 02 (políticas, comandos com confirmação e expiração, alarmes e estado do controlador, [PR #3](https://github.com/eduardonovoletti/poo-planta-controle/pull/3)); etapa 03 (supervisório Streamlit, histórico SQLite e CSV, [PR #4](https://github.com/eduardonovoletti/poo-planta-controle/pull/4)) |
+| Eduardo | `eduardonovoletti` | etapa 00 (ambiente, cenário, arquitetura e UML, [PR #1](https://github.com/eduardonovoletti/poo-planta-controle/pull/1)); etapa 01 (aquisição, gravação atômica, telemetria e CLI em C++, [PR #2](https://github.com/eduardonovoletti/poo-planta-controle/pull/2)); passagem para a etapa 02 (correção do CENARIO, matriz de testes e guia `docs/PASSAGEM_ETAPA_02.md`); revisão das PRs #3 e #4; etapa 04 (README final, roteiro da demonstração e ajustes da tela: hora de Brasília e confirmação do comando anterior, [PR #5](https://github.com/eduardonovoletti/poo-planta-controle/pull/5)) |
+| Fabio | `fabiosegundo-wq` | etapa 02 (políticas, comandos com confirmação e expiração, alarmes e estado do controlador, [PR #3](https://github.com/eduardonovoletti/poo-planta-controle/pull/3)); etapa 03 (supervisório Streamlit, histórico SQLite e CSV, [PR #4](https://github.com/eduardonovoletti/poo-planta-controle/pull/4)); revisão das PRs #1, #2 e #5; ajustes apontados nessa revisão e relatório final ([docs/RELATORIO.pdf](docs/RELATORIO.pdf)) |
 
 Todo o trabalho foi reunido no fork do Eduardo: o Fabio entrou como colaborador e abriu as PRs
 das suas etapas para a `main` desse fork. Os commits de cada um mantêm a autoria, e as
-revisões estão registradas nas PRs. O uso de IA de cada etapa está no [AI_LOG.md](AI_LOG.md).
+revisões estão registradas nas PRs. O Eduardo comentou a #3, que já estava integrada, e aprovou
+a #4 antes do merge. O Fabio revisou a #1, a #2 e a #5 em comentários, porque as três já estavam
+integradas. O uso de IA de cada etapa está no [AI_LOG.md](AI_LOG.md).
 
 ## 10. Limitações
 
