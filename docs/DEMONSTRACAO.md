@@ -74,7 +74,8 @@ make supervisor PYTHON=.venv/bin/python
   Isso aparece no T1.
 
 Aproveite a parada para encher o tanque à mão até disparar o alarme. O controlador está parado,
-então o `comando_planta.json` continua com um único escritor:
+então o `comando_planta.json` continua com um único escritor (exceção registrada no README,
+seção 5):
 
 ```bash
 # T4: repetir a cada ~4 s (cada comando vale 5 ciclos)
@@ -136,6 +137,8 @@ python3 -m http.server --directory build/relatorios 8000
   ramos de exceção gerados pelo compilador, e não caminhos de regra.
 - Python: `diagnostico.py` e `historico.py` com 100 %. Lacunas justificadas: o
   `if __name__ == "__main__"` do `app.py` e o `KeyError` inalcançável de `Telemetria.leitura`.
+- A linha TOTAL do relatório Python (98 %) soma a planta do professor. O código autoral é o
+  `supervisor/`, com 99 % juntando linhas e ramos (README, seção 7).
 - Cobertura mostra o que executou, não que o resultado está certo. Quem verifica o resultado
   são os testes, que foram conferidos introduzindo defeitos de propósito (registrado no AI_LOG).
 

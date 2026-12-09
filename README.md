@@ -15,6 +15,7 @@ branch `main`. O guia original do professor continua mais abaixo, a partir de "S
 | [docs/CONTRATO.md](docs/CONTRATO.md) | contrato dos arquivos JSON (fornecido pelo professor) |
 | [docs/DEMONSTRACAO.md](docs/DEMONSTRACAO.md) | roteiro da demonstração de 10–12 minutos |
 | [docs/PROCESSO.md](docs/PROCESSO.md) | como o trabalho foi feito: rotina de cada etapa e linha do tempo |
+| [docs/RELATORIO.pdf](docs/RELATORIO.pdf) | relatório final em formato de artigo (ABNT): principais decisões e resultados; o texto-fonte é o [docs/RELATORIO.html](docs/RELATORIO.html) |
 | [AI_LOG.md](AI_LOG.md) | registro de uso de IA |
 
 ## 1. Cenário
@@ -123,6 +124,13 @@ após 5 ciclos sem comando novo.
 | `dados/controlador_estado.json` | controlador | controlador (próxima execução) |
 | `dados/historico.sqlite3` | supervisório | supervisório |
 
+- **Exceção na demonstração:** o `tools/enviar_comando.py`, comissionador manual fornecido pelo
+  professor, também grava o `comando_planta.json`. Ele só é usado no passo 3 do
+  [roteiro da demonstração](docs/DEMONSTRACAO.md), com o controlador parado, para levar o nível
+  até o alarme. Assim, o arquivo continua com um escritor de cada vez. O comissionador não é um
+  comando de operador do projeto e não passa pela tela. Ele usa o id `ultimo_comando + 1`, e o
+  controlador, quando volta, emite `max(id salvo, ultimo_comando) + 1`, então a sequência de ids
+  continua crescente.
 - **Identidade de uma aquisição:** o par sessão + ciclo. O `timestamp` só mede a idade do dado.
 - **Gravação atômica:** cada escritor grava o JSON completo num arquivo temporário da mesma
   pasta e o renomeia por cima do destino. Um leitor nunca vê um arquivo pela metade.
@@ -232,12 +240,18 @@ make cobertura ETAPA=03 PYTHON=.venv/bin/python   # relatórios em build/relator
   (`tests/cpp/autorais_*.cpp`) e 56 casos autorais Python (`tests/autorais_*.py`).
 - `make cobertura` gera `build/relatorios/cpp/index.html` e `build/relatorios/python/index.html`.
 
-**Análise da cobertura** (07/12/2026, branch `projeto/04-entrega`):
+**Análise da cobertura** (08/12/2026, commit `c26422b`; a CI mede os mesmos números):
 
 | Parte | Linhas | Ramos | Lacunas e por quê |
 |---|---|---|---|
-| Python autoral (`supervisor/`) | 98 % (linhas e ramos juntos, como o coverage.py calcula) | 3 ramos parciais em 134 | `app.py` linha 17 (`sys.path.insert`: os testes já põem a raiz no caminho) e o ramo falso de `if __name__ == "__main__"`; `telemetria.py` linha 89 (`KeyError` de `Telemetria.leitura`, inalcançável porque o leitor exige um nível e uma temperatura) |
-| C++ autoral (`controlador/`, sem `vendor/`) | 95,4 % | 52,0 % | `main.cpp` com 57 %: o Makefile não liga o `main` aos testes autorais; o modo contínuo e o `--ajuda` foram conferidos à mão com a planta real (matriz abaixo). `telemetria.cpp` com 87,5 %: as linhas "faltando" (35, 40, 42 e 48) são continuações das listas de inicialização do JSON, que o gcov atribui à primeira linha; os testes conferem todos os campos publicados |
+| Python autoral (`supervisor/`) | 99,5 % (427 de 429) | 97,1 % (101 de 104; 3 ramos parciais) | `app.py` linha 17 (`sys.path.insert`: os testes já põem a raiz no caminho) e o ramo falso de `if __name__ == "__main__"`; `telemetria.py` linha 89 (`KeyError` de `Telemetria.leitura`, inalcançável porque o leitor exige um nível e uma temperatura) |
+| C++ autoral (`controlador/`, sem `vendor/`) | 95,2 % (654 de 687) | 52,0 % (1.088 de 2.092) | `main.cpp` com 57 %: o Makefile não liga o `main` aos testes autorais; o modo contínuo e o `--ajuda` foram conferidos à mão com a planta real (matriz abaixo). `telemetria.cpp` com 87,5 %: as linhas "faltando" (35, 40, 42 e 48) são continuações das listas de inicialização do JSON, que o gcov atribui à primeira linha; os testes conferem todos os campos publicados |
+
+O relatório do coverage.py também lista a planta do professor (`planta/simulador.py`), e a linha
+TOTAL dele (98 %, com 134 ramos) soma a planta ao nosso código. A planta não conta como evidência
+do código autoral (seção 8 do enunciado), por isso a tabela traz só o `supervisor/`. Juntando
+linhas e ramos, como o coverage.py calcula o percentual de cada arquivo, o `supervisor/` fica
+em 99 %.
 
 Muitos dos ramos C++ não cobertos são ramos de exceção que o compilador gera (por exemplo,
 falha de alocação ao montar `std::string`), e não decisões do nosso código. Cobertura mostra o
@@ -259,12 +273,14 @@ consultados. O controlador guarda em `controlador_estado.json` só o necessário
 
 | Integrante | GitHub | O que fez |
 |---|---|---|
-| Eduardo | `eduardonovoletti` | etapa 00 (ambiente, cenário, arquitetura e UML, [PR #1](https://github.com/eduardonovoletti/poo-planta-controle/pull/1)); etapa 01 (aquisição, gravação atômica, telemetria e CLI em C++, [PR #2](https://github.com/eduardonovoletti/poo-planta-controle/pull/2)); revisão das PRs #3 e #4; etapa 04 (README final e demonstração) |
-| Fabio | `fabiosegundo-wq` | etapa 02 (políticas, comandos com confirmação e expiração, alarmes e estado do controlador, [PR #3](https://github.com/eduardonovoletti/poo-planta-controle/pull/3)); etapa 03 (supervisório Streamlit, histórico SQLite e CSV, [PR #4](https://github.com/eduardonovoletti/poo-planta-controle/pull/4)) |
+| Eduardo | `eduardonovoletti` | etapa 00 (ambiente, cenário, arquitetura e UML, [PR #1](https://github.com/eduardonovoletti/poo-planta-controle/pull/1)); etapa 01 (aquisição, gravação atômica, telemetria e CLI em C++, [PR #2](https://github.com/eduardonovoletti/poo-planta-controle/pull/2)); passagem para a etapa 02 (correção do CENARIO, matriz de testes e guia `docs/PASSAGEM_ETAPA_02.md`); revisão das PRs #3 e #4; etapa 04 (README final, roteiro da demonstração e ajustes da tela: hora de Brasília e confirmação do comando anterior, [PR #5](https://github.com/eduardonovoletti/poo-planta-controle/pull/5)) |
+| Fabio | `fabiosegundo-wq` | etapa 02 (políticas, comandos com confirmação e expiração, alarmes e estado do controlador, [PR #3](https://github.com/eduardonovoletti/poo-planta-controle/pull/3)); etapa 03 (supervisório Streamlit, histórico SQLite e CSV, [PR #4](https://github.com/eduardonovoletti/poo-planta-controle/pull/4)); revisão das PRs #1, #2 e #5; ajustes apontados nessa revisão e relatório final ([docs/RELATORIO.pdf](docs/RELATORIO.pdf)) |
 
 Todo o trabalho foi reunido no fork do Eduardo: o Fabio entrou como colaborador e abriu as PRs
 das suas etapas para a `main` desse fork. Os commits de cada um mantêm a autoria, e as
-revisões estão registradas nas PRs. O uso de IA de cada etapa está no [AI_LOG.md](AI_LOG.md).
+revisões estão registradas nas PRs. O Eduardo comentou a #3, que já estava integrada, e aprovou
+a #4 antes do merge. O Fabio revisou a #1, a #2 e a #5 em comentários, porque as três já estavam
+integradas. O uso de IA de cada etapa está no [AI_LOG.md](AI_LOG.md).
 
 ## 10. Limitações
 
